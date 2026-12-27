@@ -113,7 +113,7 @@ def server_command(args, root, name, prefix, port, backend):
         command = [args.lite_nginx, "--config", config]
         subprocess.run([*command, "--check-config"], check=True, timeout=10)
         return command
-    pacend = name in ("pacend", "before")
+    pacend = name in ("pacend", "before", "baseline")
     standalone = name in ("pace", "pace_before")
     binary = getattr(args, name) if pacend or standalone else args.nginx
     version = subprocess.check_output([binary, "-v"], stderr=subprocess.STDOUT, text=True, timeout=5)
@@ -581,6 +581,8 @@ def benchmark(args, root):
         names = ["nginx", "pacend"]
         if args.lite_nginx:
             names.append("lite")
+        if args.baseline:
+            names.append("baseline")
         if args.before:
             names.append("before")
         if args.pace:
@@ -651,8 +653,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     for name in ("pacend", "nginx", "wrk"):
         parser.add_argument("--" + name, default=name, metavar="PATH", help="executable")
+    parser.add_argument("--baseline", metavar="PATH", help="additional PACEND build for a three-revision comparison")
     parser.add_argument("--before", metavar="PATH", help="also benchmark a previous PACEND build, e.g. build/before/nginx")
-    parser.add_argument("--only", nargs="+", choices=["nginx", "pacend", "before", "pace", "pace_before", "lite"],
+    parser.add_argument("--only", nargs="+", choices=["nginx", "pacend", "baseline", "before", "pace", "pace_before", "lite"],
                         help="limit the comparison to selected proxies")
     diagnostics = parser.add_mutually_exclusive_group()
     diagnostics.add_argument("--perf-dir", type=Path, help="Linux perf diagnostics instead of throughput measurements")
