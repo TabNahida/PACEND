@@ -1,0 +1,309 @@
+[build]
+bd5b84debe0ed74630774b66c36e4d61b1b1cda62bce5fb84497c371b1ff135f  after/pacend
+3a5d1e6ae91bf4bcc88914e53f39007c757dd4c14d6ef533a9f509eba6b95887  burst/pacend
+d1b6d6038453d82540e4d03687c7e0a7476a2758ad3d7b3e1653831d28e7efe5  park/pacend
+7e5c36ae6d57af904ece922dd84f10b75ce2df88284b6b84684ee8e5d918e85e  fine/pacend
+0d8635166feb0f997907c42a454f5d6c7c4e67c5d05a48c03f5540feebece6df  before/pacend
+e9d072437004a9e6d43105bdcfc5c6ab4d4714e83dd6766ed7d4709a4b5e510f  adaptive/pacend
+518f5023b10558fd82195025232c5e5eba713f90aeedcb625fd58164f48be804  lite-nginx
+2efb29662334590a10d5402cb1af50c0508d2450121760c060b3980e987c8a82  lite-h2c
+0d38fde0af903d570fc30f398866bfc014a3cc0d88ac30b411d3af1eb09d3d6f  origin
+4f1d2702539874c43ac4078f985c9093f90911eb40a942bab728a950f07763e6  h2load
+
+[final-tls.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9877.0      16.701
+  1024       1     lite      10282.5      22.197
+  1024       1   before       9783.5      16.990
+  1024       2     lite      10197.5      22.274
+  1024       2   before       9962.5      16.679
+  1024       2   pacend       9995.0      17.289
+  1024       3   before       9765.0      18.145
+  1024       3   pacend       9691.5      16.963
+  1024       3     lite       9871.0      21.472
+  1024  median   before       9783.5      16.990
+  1024  median   pacend       9877.0      16.963
+  1024  median     lite      10197.5      22.197
+  4096       1     lite       2252.0      51.668
+  4096       1   before       2493.0      45.590
+  4096       1   pacend       2475.0      43.375
+  4096       2   before       2480.0      44.145
+  4096       2   pacend       2465.0      45.354
+  4096       2     lite       2267.0      51.605
+  4096       3   pacend       2477.0      45.841
+  4096       3     lite       2279.0      53.633
+  4096       3   before       2513.5      46.619
+  4096  median   before       2493.0      45.590
+  4096  median   pacend       2475.0      45.354
+  4096  median     lite       2267.0      51.668
+     1       1   before     471511.0       1.657
+     1       1   pacend     475887.5       1.728
+     1       1     lite     460422.5       1.374
+     1       2   pacend     471987.5       1.558
+     1       2     lite     448149.5       1.738
+     1       2   before     476910.5       1.667
+     1       3     lite     444669.0       1.537
+     1       3   before     474317.5       1.594
+     1       3   pacend     477631.5       1.625
+     1  median   before     474317.5       1.657
+     1  median   pacend     475887.5       1.625
+     1  median     lite     448149.5       1.537
+lite CPU (including startup, warm-up, shutdown): 76.445s, 23.545 us/req
+pacend CPU (including startup, warm-up, shutdown): 76.762s, 22.545 us/req
+before CPU (including startup, warm-up, shutdown): 75.861s, 22.378 us/req
+
+[final-clear.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      17561.5      13.184
+  1024       1     lite      17770.0      13.134
+  1024       1   before      17683.0      13.510
+  1024       2     lite      17660.0      13.603
+  1024       2   before      17607.5      13.434
+  1024       2   pacend      17538.5      13.360
+  1024       3   before      17441.0      13.683
+  1024       3   pacend      17625.0      14.090
+  1024       3     lite      17627.5      13.360
+  1024  median   before      17607.5      13.510
+  1024  median   pacend      17561.5      13.360
+  1024  median     lite      17660.0      13.360
+     1       1     lite     485744.0       2.613
+     1       1   before     478177.0       3.645
+     1       1   pacend     499707.5       2.245
+     1       2   before     477705.0       2.696
+     1       2   pacend     499729.5       2.162
+     1       2     lite     486093.0       2.442
+     1       3   pacend     493717.0       2.354
+     1       3     lite     489192.5       2.063
+     1       3   before     491518.5       2.566
+     1  median   before     478177.0       2.696
+     1  median   pacend     499707.5       2.245
+     1  median     lite     486093.0       2.442
+lite CPU (including startup, warm-up, shutdown): 52.866s, 14.944 us/req
+pacend CPU (including startup, warm-up, shutdown): 53.589s, 14.883 us/req
+before CPU (including startup, warm-up, shutdown): 51.949s, 14.838 us/req
+
+[final-mem1024.log]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+memory 1024 before 37737 11.15 28.16 30.89 27.77 27.77 0.1660 347.14
+breakdown 1024 before 20.09 8.07 0.00
+memory 1024 pacend 37316 11.22 22.83 24.05 24.13 24.13 0.1047 349.98
+breakdown 1024 pacend 14.76 8.07 0.00
+memory 1024 lite 38401 5.72 13.27 15.61 11.52 11.52 33.0585 348.95
+breakdown 1024 lite 9.49 3.78 0.00
+
+[final-mem1.log]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+memory 1 before 1908466 10.90 22.52 22.70 22.68 22.68 0.0037 8.03
+breakdown 1 before 14.52 7.98 0.00
+memory 1 pacend 1867083 10.96 20.76 21.02 21.02 21.02 0.0030 8.02
+breakdown 1 pacend 12.77 7.98 0.00
+memory 1 lite 1844204 5.64 12.04 12.21 12.01 12.01 0.0223 7.89
+breakdown 1 lite 8.22 3.83 0.00
+
+[adaptsingle.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, 16 connections x 1 streams, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      11250.5       2.674
+  1024       1   before      11218.5       2.700
+  1024       2   before      11173.0       2.695
+  1024       2   pacend      11242.0       2.815
+  1024       3   pacend      11252.0       2.737
+  1024       3   before      11173.5       2.691
+  1024  median   before      11173.5       2.695
+  1024  median   pacend      11250.5       2.737
+pacend CPU (including startup, warm-up, shutdown): 23.462s, 298.183 us/req
+before CPU (including startup, warm-up, shutdown): 23.307s, 298.222 us/req
+
+[adaptfour.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     4       1   pacend     429385.0       1.564
+     4       1   before     421825.5       1.757
+     4       2   before     426154.5       1.559
+     4       2   pacend     423762.5       1.507
+     4       3   pacend     428053.5       1.694
+     4       3   before     425815.0       1.575
+     4  median   before     425815.0       1.575
+     4  median   pacend     428053.5       1.564
+pacend CPU (including startup, warm-up, shutdown): 26.895s, 9.069 us/req
+before CPU (including startup, warm-up, shutdown): 26.666s, 9.032 us/req
+
+[single.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, 16 connections x 1 streams, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      10628.5       3.008
+  1024       1   before      11193.5       2.759
+  1024       2   before      11047.5       2.787
+  1024       2   pacend      10231.5       3.504
+  1024       3   pacend      10416.0       3.002
+  1024       3   before      10816.0       2.755
+  1024  median   before      11047.5       2.759
+  1024  median   pacend      10416.0       3.008
+pacend CPU (including startup, warm-up, shutdown): 24.064s, 329.003 us/req
+before CPU (including startup, warm-up, shutdown): 23.393s, 302.825 us/req
+
+[four.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     4       1   pacend     332006.5       1.847
+     4       1   before     418499.0       1.652
+     4       2   before     423178.5       1.852
+     4       2   pacend     323431.0       2.278
+     4       3   pacend     320846.5       2.401
+     4       3   before     418347.0       1.645
+     4  median   before     418499.0       1.652
+     4  median   pacend     323431.0       2.278
+pacend CPU (including startup, warm-up, shutdown): 27.276s, 12.104 us/req
+before CPU (including startup, warm-up, shutdown): 27.144s, 9.265 us/req
+
+[tls.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9831.0      16.821
+  1024       1     lite      10165.0      21.291
+  1024       1   before      10161.5      17.693
+  1024       2     lite      10228.5      20.158
+  1024       2   before      10062.5      16.748
+  1024       2   pacend       9932.5      16.699
+  1024       3   before       9758.5      16.611
+  1024       3   pacend       9903.5      16.365
+  1024       3     lite      10204.5      21.995
+  1024  median   before      10062.5      16.748
+  1024  median   pacend       9903.5      16.699
+  1024  median     lite      10204.5      21.291
+  4096       1     lite       2187.0      56.046
+  4096       1   before       2492.0      47.602
+  4096       1   pacend       2509.5      44.920
+  4096       2   before       2432.5      51.524
+  4096       2   pacend       2433.5      47.208
+  4096       2     lite       2304.5      50.984
+  4096       3   pacend       2486.0      45.014
+  4096       3     lite       2300.0      51.549
+  4096       3   before       2492.5      45.018
+  4096  median   before       2492.0      47.602
+  4096  median   pacend       2486.0      45.014
+  4096  median     lite       2300.0      51.549
+     1       1   before     470448.5       1.721
+     1       1   pacend     470837.5       1.884
+     1       1     lite     445980.5       1.602
+     1       2   pacend     469365.5       1.897
+     1       2     lite     457779.5       1.625
+     1       2   before     472769.5       1.761
+     1       3     lite     467956.0       1.529
+     1       3   before     473579.5       1.390
+     1       3   pacend     474588.0       1.738
+     1  median   before     472769.5       1.721
+     1  median   pacend     470837.5       1.884
+     1  median     lite     457779.5       1.602
+lite CPU (including startup, warm-up, shutdown): 75.701s, 23.027 us/req
+pacend CPU (including startup, warm-up, shutdown): 76.037s, 22.536 us/req
+before CPU (including startup, warm-up, shutdown): 75.984s, 22.511 us/req
+
+[clear.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      17551.0      12.803
+  1024       1     lite      18076.5      13.353
+  1024       1   before      17539.5      13.137
+  1024       2     lite      18005.5      13.360
+  1024       2   before      17487.0      14.082
+  1024       2   pacend      17618.0      13.640
+  1024       3   before      17521.0      13.390
+  1024       3   pacend      17477.0      13.287
+  1024       3     lite      17822.5      13.453
+  1024  median   before      17521.0      13.390
+  1024  median   pacend      17551.0      13.287
+  1024  median     lite      18005.5      13.360
+     1       1     lite     487351.0       1.625
+     1       1   before     495857.0       2.362
+     1       1   pacend     490572.5       2.908
+     1       2   before     493027.0       2.242
+     1       2   pacend     484117.0       2.605
+     1       2     lite     484514.0       2.189
+     1       3   pacend     496843.5       2.303
+     1       3     lite     490972.5       1.756
+     1       3   before     498657.5       1.916
+     1  median   before     495857.0       2.242
+     1  median   pacend     490572.5       2.605
+     1  median     lite     487351.0       1.756
+lite CPU (including startup, warm-up, shutdown): 53.873s, 15.254 us/req
+pacend CPU (including startup, warm-up, shutdown): 53.385s, 15.047 us/req
+before CPU (including startup, warm-up, shutdown): 53.011s, 14.783 us/req
+
+[mem1024.log]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+memory 1024 before 38174 11.03 28.15 30.86 28.56 28.56 0.1605 348.93
+breakdown 1024 before 20.10 8.05 0.00
+memory 1024 pacend 37748 11.16 22.37 22.68 22.65 22.65 0.0798 353.66
+breakdown 1024 pacend 14.26 8.11 0.00
+memory 1024 lite 39697 5.70 12.92 14.70 10.39 10.39 34.9493 348.39
+breakdown 1024 lite 9.15 3.76 0.00
+
+[mem1.log]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+memory 1 before 1881918 10.91 22.49 22.77 22.77 22.77 0.0041 8.07
+breakdown 1 before 14.50 7.98 0.00
+memory 1 pacend 1873882 11.04 20.42 20.63 20.63 20.63 0.0027 8.02
+breakdown 1 pacend 12.37 8.05 0.00
+memory 1 lite 1844249 5.58 12.17 12.22 12.18 12.18 0.0016 8.11
+breakdown 1 lite 8.41 3.76 0.00
+
+[burst.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9736.5      17.772
+  1024       1   before       9876.5      16.676
+  1024       2   before       9808.0      16.751
+  1024       2   pacend       9879.0      17.336
+  1024       3   pacend       9705.5      17.530
+  1024       3   before       9800.0      16.833
+  1024       4   before       9963.0      16.490
+  1024       4   pacend       9849.0      19.786
+  1024  median   before       9842.2      16.714
+  1024  median   pacend       9792.8      17.651
+pacend CPU (including startup, warm-up, shutdown): 31.802s, 365.872 us/req
+before CPU (including startup, warm-up, shutdown): 31.406s, 356.350 us/req
+
+[park.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9756.5      16.776
+  1024       1   before       9904.5      16.243
+  1024       2   before      10149.0      16.673
+  1024       2   pacend       9856.5      16.904
+  1024       3   pacend       9859.0      16.821
+  1024       3   before       9838.0      16.497
+  1024       4   before      10033.5      16.842
+  1024       4   pacend       9917.5      16.748
+  1024  median   before       9969.0      16.585
+  1024  median   pacend       9857.8      16.798
+pacend CPU (including startup, warm-up, shutdown): 31.509s, 358.124 us/req
+before CPU (including startup, warm-up, shutdown): 31.614s, 354.815 us/req
+
+[fine.log]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9904.5      16.565
+  1024       1   before       9995.5      17.223
+  1024       2   before       9874.0      16.582
+  1024       2   pacend      10197.0      17.653
+  1024       3   pacend       9754.5      17.655
+  1024       3   before       9920.5      16.949
+  1024  median   before       9920.5      16.949
+  1024  median   pacend       9904.5      17.653
+     1       1   before     480927.5       1.523
+     1       1   pacend     478801.0       1.645
+     1       2   pacend     478445.5       1.771
+     1       2   before     474937.0       1.788
+     1       3   before     481434.0       1.628
+     1       3   pacend     476571.5       1.680
+     1  median   before     480927.5       1.628
+     1  median   pacend     478445.5       1.680
+pacend CPU (including startup, warm-up, shutdown): 51.374s, 15.045 us/req
+before CPU (including startup, warm-up, shutdown): 51.113s, 14.949 us/req
