@@ -41,11 +41,18 @@ elseif use ~= "" then
 end
 local lto = is_mode("release") and (is_plat("macosx") or profile ~= nil)
 
+-- Discard unused library sections at the final link without requiring LTO.
+local trim_sections = is_plat("linux") and is_mode("release")
+local pace_flags = profile
+if trim_sections then
+    pace_flags = "-ffunction-sections -fdata-sections" .. (profile and (" " .. profile) or "")
+end
+
 -- Only the PACE libraries. The unrelated paced executable and its TOML parser stay disabled.
-add_requires("tab-repo@pace 1.3.9", {alias = "pace", configs = {
+add_requires("tab-repo@pace 1.3.10", {alias = "pace", configs = {
     cxxstandard = "cxx23", dns = true, tls = true, http2 = true, http3 = true,
     http_client = false, webtransport = false, websocket = false,
-    lto = lto or nil, cxxflags = profile, ldflags = profile,
+    lto = lto or nil, cxxflags = pace_flags, ldflags = profile,
 }})
 add_requires("glaze v9.1.0", "pcre2", "zlib")
 if has_config("lua") then
@@ -60,6 +67,10 @@ end
 local function configure_server()
     if is_mode("release") then
         set_optimize("fastest")
+    end
+    if trim_sections then
+        add_cxxflags("-ffunction-sections", "-fdata-sections")
+        add_ldflags("-Wl,--gc-sections")
     end
     if lto then
         set_policy("build.optimization.lto", true)
