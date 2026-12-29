@@ -11,6 +11,7 @@ cp xmake.lua "$out/"
 cp -R src/gateway "$out/src/"
 cp -R gateway "$out/"
 cd "$out"
-xmake f -y -m release --gateway_profile="$profile" "$@"
-xmake build -y -j "${JOBS:-4}" pacend
-xmake test
+# Keep xmake 3.1.2 from selecting the parent PACEND project in a nested build.
+xmake f -P . -y -m release --gateway_profile="$profile" "$@"
+xmake build -P . -y -j "${JOBS:-4}" pacend
+xmake test -P .
