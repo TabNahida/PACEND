@@ -2,7 +2,7 @@
 
 [简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
 
-The standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
+On Windows x64, unzip the package and run `.\paced.exe` from PowerShell. Choose full (default) or minimal. On Unix the standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
 
 From an unpacked distribution run the following commands. Open http://127.0.0.1:8080/ and stop with Ctrl+C.
 For the proxy example, start two origins on ports 9001 and 9002, substitute `pace.toml` for `static.toml`
@@ -16,7 +16,7 @@ and request http://localhost:8080/api/ with Host set to localhost.
 ```
 
 From the PACEND source root, build with `xmake f -y -m release --gateway_profile=full` and
-`xmake build pacend`. Use `minimal` for HTTP/1 only. The default `integrated` also accepts nginx.conf.
+`xmake build pacend`. Use `minimal` for HTTP/1 only. On Unix the default `integrated` also accepts nginx.conf.
 The profiles share one Glaze TOML reader and use the installed PACE library.
 Use `python3 scripts/package_gateway.py PATH_TO_BINARY` for a standalone archive with a SHA-256 sidecar.
 
@@ -24,7 +24,7 @@ Use `python3 scripts/package_gateway.py PATH_TO_BINARY` for a standalone archive
 
 - Set `listen` to one numeric address and port, such as `127.0.0.1:8080` or `[::1]:8080`.
   Ports range from 1 to 65535. Wildcards may listen on both IPv4 and IPv6.
-  `workers` defaults to 1 (1–256). `max_requests_per_connection` defaults to 1000 (1–10000000)
+  `workers` defaults to 1 (1–256 on Unix). Windows requires 1 because the PACE 1.4.1 multi-worker listener uses `SO_REUSEPORT`. `max_requests_per_connection` defaults to 1000 (1–10000000)
   and applies to each HTTP/1, HTTP/2 or HTTP/3 connection.
 - Each `[[site]]` needs a nonempty array of `hosts` and at least one route. Use exact names,
   IP addresses or patterns like `*.example.com`, without ports. Unmatched hosts reach an

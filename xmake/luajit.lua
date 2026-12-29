@@ -11,6 +11,9 @@ package("pacend-luajit")
         local args = {"-C", "src", "-j4", "BUILDMODE=static", "libluajit.a"}
         if package:is_plat("macosx") then
             table.insert(args, "MACOSX_DEPLOYMENT_TARGET=" .. (os.getenv("MACOSX_DEPLOYMENT_TARGET") or "11.0"))
+        elseif package:is_plat("bsd") then
+            -- LuaJIT defaults to gcc. FreeBSD ships Clang as cc.
+            table.insert(args, "CC=cc")
         end
         os.vrunv(package:is_plat("bsd") and "gmake" or "make", args)
         os.cp("src/libluajit.a", package:installdir("lib"))

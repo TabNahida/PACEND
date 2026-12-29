@@ -93,20 +93,22 @@ def dependencies(binary):
     meta = output("readelf", "-h", "-d", binary) if system == "FreeBSD" else output(
         "readelf", "--wide", "--file-header", "--dynamic", "--version-info", binary)
     arch = re.search(r"^\s*Machine:\s+(.+)$", meta, re.MULTILINE)
-    name = {"AArch64": "arm64", "Advanced Micro Devices X86-64": "x86_64"}.get(arch[1].strip() if arch else "")
+    name = {"aarch64": "arm64", "advanced micro devices x86-64": "x86_64"}.get(
+        arch[1].strip().lower() if arch else "")
     if not name:
         raise ValueError("expected an ARM64 or x86-64 executable")
-    paths = re.findall(r"\(NEEDED\).+?\[([^\]]+)\]", meta)
+    # FreeBSD elftoolchain prints NEEDED, GNU binutils prints (NEEDED).
+    paths = re.findall(r"\bNEEDED\b.+?\[([^\]]+)\]", meta)
     allowed = {"libc.so.6", "libm.so.6", "libstdc++.so.6", "libgcc_s.so.1", "libpthread.so.0",
                "libdl.so.2", "librt.so.1", "libatomic.so.1", "libz.so.1", "ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1"}
     if system == "FreeBSD":
         allowed = {"libc.so.7", "libc++.so.1", "libcxxrt.so.1", "libgcc_s.so.1", "libm.so.5", "libthr.so.3",
-                   "libutil.so.9", "libz.so.6", "libexecinfo.so.1", "libkvm.so.7", "librt.so.1"}
+                   "libutil.so.9", "libz.so.6", "libexecinfo.so.1", "libkvm.so.7", "librt.so.1", "libdl.so.1"}
         if "libc.so.7" not in paths:
             raise ValueError("expected a dynamically linked FreeBSD executable")
     if not set(paths) <= allowed:
         raise ValueError("unexpected runtime dependencies: " + ", ".join(sorted(set(paths) - allowed)))
-    if re.search(r"\((?:RUNPATH|RPATH)\)", meta):
+    if re.search(r"\b(?:RUNPATH|RPATH)\b", meta):
         raise ValueError("build without embedded library search paths before packaging")
     if system == "FreeBSD":
         return {"os": "freebsd", "arch": name, "libraries": sorted(paths), "release": platform.release()}
@@ -180,7 +182,8 @@ def package(binary, directory, extra=(), expected_profile=None):
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as work:
         stage = Path(work)
-        files = {"pacend": binary.read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes()}
+        executable = binary.read_bytes()
+        files = {"LICENSE": (ROOT / "LICENSE").read_bytes()}
         for name in ("pace.toml", "static.toml", "public/index.html", "README.md", "README.zh.md",
                      "tutorial.md", "tutorial.zh.md", "MIGRATION.md", "MIGRATION.zh.md"):
             files[name] = (APP / name).read_bytes()
@@ -189,15 +192,13 @@ def package(binary, directory, extra=(), expected_profile=None):
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(data)
         staged = stage / ("paced.exe" if platform.system() == "Windows" else "pacend")
-        if staged.name != "pacend":
-            (stage / "pacend").rename(staged)
+        staged.write_bytes(executable)
         staged.chmod(0o755)
         info = inspect(staged)
         target = dependencies(staged)
         if info["gateway_only"]:
             program = "paced"
             profile = "minimal" if info["crypto"] == "none" else "full"
-            files["paced.exe" if target["os"] == "windows" else program] = files.pop("pacend")
         else:
             program, profile = "pacend", "integrated"
             for name in CONFIGS:
@@ -206,6 +207,7 @@ def package(binary, directory, extra=(), expected_profile=None):
                 files["pacend-el7.service"] = (APP / "pacend-el7.service").read_bytes()
         if expected_profile and profile != expected_profile:
             raise ValueError(f"expected {expected_profile}, got {profile}")
+        files[program + (".exe" if target["os"] == "windows" else "")] = executable
         if target["os"] in ("windows", "freebsd"):
             check_runtime(target, profile)
         else:

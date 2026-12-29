@@ -10,7 +10,7 @@ Use Git, xmake 3.0+ and a C++23 compiler and standard library. Run these command
 
 FreeBSD uses [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.md) with kqueue and builds LuaJIT with GNU Make. Install `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` and xmake. Run `bash scripts/build_release.sh integrated build/release-bin` for the server. FreeBSD archives use tar.gz and omit systemd units.
 
-Windows uses PACE's native sockets and console events. In an x64 MSVC developer shell run `xmake f -y -m release --gateway_profile=full`, then `xmake -y`. Replace `full` with `minimal` for HTTP/1.1 only. Windows defaults to full. After extracting the ZIP, use `.\paced.exe check -c static.toml` and `.\paced.exe run -c static.toml`. Stop with Ctrl+C. The integrated server still depends on POSIX process and file operations.
+Windows uses PACE's native sockets and console events. In an x64 MSVC developer shell run `xmake f -y -m release --gateway_profile=full`, then `xmake -y`. Replace `full` with `minimal` for HTTP/1.1 only. Windows defaults to full and requires `workers = 1`. After extracting the ZIP, use `.\paced.exe check -c static.toml` and `.\paced.exe run -c static.toml`. Stop with Ctrl+C. The integrated server still depends on POSIX process and file operations.
 
 ## Choose a binary
 

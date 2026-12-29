@@ -1,4 +1,4 @@
-<!-- source-hash: 6ad274e48ac6 -->
+<!-- source-hash: ca6381604276 -->
 
 # 构建选项与依赖
 
@@ -12,7 +12,7 @@
 
 FreeBSD 复用 [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.zh.md) 的 kqueue 后端，用 GNU Make 构建 LuaJIT。安装 `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` 和 xmake。运行 `bash scripts/build_release.sh integrated build/release-bin` 构建集成版。FreeBSD 使用 tar.gz 归档，不附带 systemd 单元。
 
-Windows 复用 PACE 的原生套接字和控制台事件。在 x64 MSVC 开发者终端依次运行 `xmake f -y -m release --gateway_profile=full` 和 `xmake -y`。只需 HTTP/1.1 时把 `full` 改为 `minimal`。Windows 默认构建 full。解压 ZIP 后，执行 `.\paced.exe check -c static.toml` 和 `.\paced.exe run -c static.toml`，用 Ctrl+C 停机。集成版仍依赖 POSIX 进程和文件接口。
+Windows 复用 PACE 的原生套接字和控制台事件。在 x64 MSVC 开发者终端依次运行 `xmake f -y -m release --gateway_profile=full` 和 `xmake -y`。只需 HTTP/1.1 时把 `full` 改为 `minimal`。Windows 默认构建 full，只支持 `workers = 1`。解压 ZIP 后，执行 `.\paced.exe check -c static.toml` 和 `.\paced.exe run -c static.toml`，用 Ctrl+C 停机。集成版仍依赖 POSIX 进程和文件接口。
 
 ## 选择产物
 

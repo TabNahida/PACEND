@@ -121,7 +121,9 @@ jobs:
             if [ "${{ matrix.profile }}" = minimal ]; then
               set -- --crypto none --expect-features http1
             else
-              set -- --tls --http2 --http3 --crypto openssl --expect-features http1,tls,http2,http3,dns
+              pyver=$(python3 -c 'import sys; print("%d%d" % sys.version_info[:2])')
+              pkg install -y "py${pyver}-aioquic"
+              set -- --tls --http2 --http3 --crypto openssl --aioquic --expect-features http1,tls,http2,http3,dns
             fi
             scripts/check_gateway_bundle.sh "$binary" dist --profile "${{ matrix.profile }}" "$@" -v
       - uses: actions/upload-artifact@v4

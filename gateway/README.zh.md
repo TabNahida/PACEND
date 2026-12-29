@@ -1,10 +1,10 @@
-<!-- source-hash: 1f4004bbfb68 -->
+<!-- source-hash: 366bf82ff6c8 -->
 
 # PACEND 网关
 
 [English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
 
-`paced` 是独立网关程序。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
+Windows x64 提供 full（默认）和 minimal 两种 ZIP，解压后在 PowerShell 中运行 `.\paced.exe`。Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
 
 解包后执行以下命令，访问 http://127.0.0.1:8080/ ，用 Ctrl+C 停机。要试用代理示例，先在本机 9001 和 9002 端口启动源站，将两条命令中的 `static.toml` 换成 `pace.toml`，再用 `curl -H 'Host: localhost' http://127.0.0.1:8080/api/` 访问。
 
@@ -15,11 +15,11 @@
 ./paced run -c static.toml
 ```
 
-在 PACEND 源码根目录执行 `xmake f -y -m release --gateway_profile=full` 和 `xmake build pacend` 即可构建。精简版选 `minimal`，只支持 HTTP/1。默认的 `integrated` 同时支持 nginx.conf。各版本共用 Glaze TOML 解析器，通过已安装的 PACE 库提供服务。独立版可用 `python3 scripts/package_gateway.py 可执行文件路径` 打包并生成 SHA-256 校验文件。
+在 PACEND 源码根目录执行 `xmake f -y -m release --gateway_profile=full` 和 `xmake build pacend` 即可构建。精简版选 `minimal`，只支持 HTTP/1。Unix 默认的 `integrated` 同时支持 nginx.conf。各版本共用 Glaze TOML 解析器，通过已安装的 PACE 库提供服务。独立版可用 `python3 scripts/package_gateway.py 可执行文件路径` 打包并生成 SHA-256 校验文件。
 
 ## 配置规则
 
-- 顶层 `listen` 必填，支持单个数字地址和端口，如 `127.0.0.1:8080` 或 `[::1]:8080`。端口范围为 1–65535。通配地址可能同时开放 IPv4 和 IPv6。可选 `workers` 默认 1，范围 1–256。`max_requests_per_connection` 默认 1000，范围 1–10000000，对每个 HTTP/1、HTTP/2 或 HTTP/3 连接分别生效。
+- 顶层 `listen` 必填，支持单个数字地址和端口，如 `127.0.0.1:8080` 或 `[::1]:8080`。端口范围为 1–65535。通配地址可能同时开放 IPv4 和 IPv6。可选 `workers` 默认 1，Unix 范围为 1–256。PACE 1.4.1 的多 worker 监听依赖 `SO_REUSEPORT`，Windows 只支持 1。`max_requests_per_connection` 默认 1000，范围 1–10000000，对每个 HTTP/1、HTTP/2 或 HTTP/3 连接分别生效。
 - 每个 `[[site]]` 都需要非空的 `hosts` 字符串数组和至少一个路由。支持精确主机名、IP 和 `*.example.com`。主机名不写端口。未匹配时使用空的默认站点，普通请求返回 404。TLS 证书不覆盖请求主机时可能先返回 421。
 - `[[site.proxy]]` 需要 `prefix` 和非空的 `upstreams` URL 数组。按完整路径段匹配，最长前缀优先。`strip_prefix` 默认 false，`balance` 默认 `round_robin`，可选 `least_connections`。每个 worker 对每个上游的 `max_connections` 默认 64，范围 1–1000000。空闲池上限默认为 16 与该值中的较小值。`timeout_ms` 默认 30000，范围 1–86400000，限制缓冲交换或流式响应头。响应缓存默认关闭。
 - `[[site.files]]` 需要 `prefix` 和 `directory`。只挂载可公开的小文件目录。程序同步读取文件，默认单文件上限 8 MiB。所有相对路径以配置文件目录为基准。

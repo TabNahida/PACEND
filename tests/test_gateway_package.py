@@ -12,6 +12,7 @@ from unittest import mock
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import collect_release
 import package_gateway as bundle
 sys.path.pop(0)
 
@@ -19,6 +20,31 @@ sys.path.pop(0)
 class GatewayPackage(unittest.TestCase):
     base = {"gateway_only": True, "pace_version": bundle.xmake_version("pace_revision"),
             "version": bundle.xmake_version(), "crypto": "none", "features": ["http1"]}
+
+    def test_release_collection_requires_all_platforms_and_matching_checksums(self):
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(bundle, "inspect") as inspect, \
+                mock.patch.object(bundle, "dependencies") as dependencies:
+            root = Path(work)
+            binary = root / "server"
+            binary.write_bytes(b"executable")
+            for system, arch, profile in collect_release.release_matrix():
+                info = self.base | {"gateway_only": profile != "integrated"}
+                if profile != "minimal":
+                    info.update(crypto="openssl", features=sorted(bundle.FULL))
+                inspect.return_value = info
+                dependencies.return_value = {"os": system, "arch": arch, "libraries": [],
+                                             "required_symbol_versions": {"GLIBC": "2.17"},
+                                             "min_macos": "11.0" if profile == "minimal" else "12.0"}
+                bundle.package(binary, root / "ci" / system, expected_profile=profile)
+            collect_release.collect(root / "ci", root / "stage")
+            self.assertEqual(len(list((root / "stage").iterdir())), 34)
+            archive = next((root / "ci" / "freebsd").glob("pacend-*.tar.gz"))
+            archive.write_bytes(b"broken")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                collect_release.collect(root / "ci", None)
+            archive.unlink()
+            with self.assertRaisesRegex(ValueError, "expected one"):
+                collect_release.collect(root / "ci", None)
 
     def test_reproducible_archive_contains_only_staged_files(self):
         with tempfile.TemporaryDirectory() as work:
@@ -105,9 +131,9 @@ class GatewayPackage(unittest.TestCase):
                 bundle.dependencies(Path("pacend"))
 
     def test_freebsd_uses_base_system_libraries(self):
-        elf = """  Machine: Advanced Micro Devices X86-64
- 0x00000001 (NEEDED) Shared library: [libc.so.7]
- 0x00000001 (NEEDED) Shared library: [libc++.so.1]
+        elf = """  Machine: Advanced Micro Devices x86-64
+ 0x00000001 NEEDED Shared library: [libc.so.7]
+ 0x00000001 NEEDED Shared library: [libc++.so.1]
 """
         with mock.patch.object(bundle.platform, "system", return_value="FreeBSD"), \
                 mock.patch.object(bundle, "output", return_value=elf) as readelf:
@@ -115,7 +141,7 @@ class GatewayPackage(unittest.TestCase):
             self.assertEqual(result["os"], "freebsd")
             self.assertEqual(result["libraries"], ["libc++.so.1", "libc.so.7"])
             bundle.check_runtime(result, "integrated")
-            for entry in ("(NEEDED) Shared library: [libssl.so.32]", "(RUNPATH) Library runpath: [/tmp]"):
+            for entry in ("NEEDED Shared library: [libssl.so.32]", "RUNPATH Library runpath: [/tmp]"):
                 readelf.return_value = elf + entry
                 with self.assertRaises(ValueError):
                     bundle.dependencies(Path("pacend"))
