@@ -199,9 +199,13 @@ http {{
     try:
         wait_for(lambda: response(port) == (200, b"mapped"), "mapped response")
         check.assertEqual(response(port, "/quiet"), (200, b"mapped"))
+        paths = [f"/before-quit/{i}" for i in range(32)]
+        for path in paths:
+            check.assertEqual(response(port, path), (200, b"mapped"))
         run(command, "-s", "quit")
         check.assertEqual(process.wait(timeout=5), 0)
-        check.assertEqual((root / "logs/mapped.log").read_text(), "/ mapped\n")
+        check.assertCountEqual((root / "logs/mapped.log").read_text().splitlines(),
+                               [f"{path} mapped" for path in ["/", *paths]])
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)

@@ -32,9 +32,10 @@ class log_file
     std::string pending, batch;
     std::size_t dropped{};
     std::mutex queue, disk;
-    std::condition_variable_any ready;
+    std::condition_variable ready;
     std::once_flag launched;
-    std::jthread writer; // Destroyed first, draining the queue before the file closes.
+    bool closing = false;
+    std::thread writer;
 
     void drain()
     {
@@ -55,12 +56,13 @@ class log_file
         }
     }
 
-    void flush(std::stop_token stop)
+    void flush()
     {
         for (;;)
         {
             std::unique_lock lock(queue);
-            if (!ready.wait(lock, stop, [this] { return !pending.empty() || dropped; }))
+            ready.wait(lock, [this] { return closing || !pending.empty() || dropped; });
+            if (closing && pending.empty() && !dropped)
             {
                 return;
             }
@@ -72,6 +74,19 @@ class log_file
 
 public:
     explicit log_file(fs::path path) : file(std::move(path)) {}
+
+    ~log_file()
+    {
+        if (writer.joinable())
+        {
+            {
+                std::lock_guard guard(queue);
+                closing = true;
+            }
+            ready.notify_one();
+            writer.join(); // Drain the last batch before closing the file.
+        }
+    }
 
     void reopen()
     {
@@ -87,7 +102,7 @@ public:
 
     void write(std::string_view line)
     {
-        std::call_once(launched, [this] { writer = std::jthread([this](std::stop_token stop) { flush(stop); }); });
+        std::call_once(launched, [this] { writer = std::thread(&log_file::flush, this); });
         std::lock_guard guard(queue);
         const bool idle = pending.empty() && !dropped;
         if (pending.size() + line.size() <= 4 * 1024 * 1024)
