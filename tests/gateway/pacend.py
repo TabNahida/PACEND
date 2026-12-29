@@ -25,6 +25,11 @@ import unittest
 CERTS = Path(__file__).resolve().parents[1] / "certs"
 
 
+def drain(process, event=signal.SIGTERM):
+    # PACE handles CTRL_BREAK as an interrupt. TerminateProcess would skip shutdown.
+    process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else event)
+
+
 class Origin(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -144,7 +149,9 @@ class Gateway(unittest.TestCase):
     @contextlib.contextmanager
     def run_server(self, content, address="127.0.0.1"):
         self.check(content)
-        with subprocess.Popen([BINARY, "run", "-c", self.path], stderr=subprocess.PIPE, text=True) as process:
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+        with subprocess.Popen([BINARY, "run", "-c", self.path], stderr=subprocess.PIPE, text=True,
+                              creationflags=flags) as process:
             try:
                 for _ in range(200):
                     if process.poll() is not None:
@@ -158,7 +165,7 @@ class Gateway(unittest.TestCase):
                     self.fail("pacend failed to listen")
                 yield process
                 if process.poll() is None:
-                    process.terminate()
+                    drain(process)
                 self.assertEqual(process.wait(timeout=5), 0, process.stderr.read())
             finally:
                 if process.poll() is None:
@@ -314,7 +321,7 @@ class Gateway(unittest.TestCase):
                 self.assertEqual([int(r[0]) for r in replies], ports * 2)
                 self.assertTrue(all(r[2] == "/api/items?q=1" for r in replies))
                 client.close()
-                process.send_signal(signal.SIGINT)
+                drain(process, signal.SIGINT)
                 self.assertEqual(process.wait(timeout=5), 0)
 
     def test_ready_to_run_static_site(self):
@@ -324,8 +331,10 @@ class Gateway(unittest.TestCase):
             self.assertEqual(manifest["build"], json.loads(subprocess.check_output([BINARY, "--features"], timeout=5)))
             program = "paced" if manifest["build"]["gateway_only"] else "pacend"
             self.assertEqual(manifest["program"], program)
-            self.assertEqual(BINARY, (files / program).resolve())
-            self.assertTrue((files / (program + ".service")).is_file())
+            executable = program + ".exe" if os.name == "nt" else program
+            self.assertEqual(BINARY, (files / executable).resolve())
+            self.assertEqual((files / (program + ".service")).is_file(),
+                             manifest["target"]["os"] in ("linux", "macos"))
             if program == "pacend":
                 for alias in ("nginx", "openresty"):
                     self.assertEqual((files / alias).readlink(), Path("pacend"))
@@ -335,7 +344,7 @@ class Gateway(unittest.TestCase):
             for name, digest in expected.items():
                 self.assertEqual(hashlib.sha256((files / name).read_bytes()).hexdigest(), digest, name)
         shutil.copytree(files / "public", self.path.parent / "public")
-        page = (files / "public" / "index.html").read_text(encoding="utf-8")
+        page = (files / "public" / "index.html").read_bytes().decode()
         config = (files / "static.toml").read_text().replace("127.0.0.1:8080", f"127.0.0.1:{self.port}")
         with self.run_server(config):
             client = self.client()
@@ -358,7 +367,7 @@ class Gateway(unittest.TestCase):
         self.assertEqual(config, lesson(".zh"))
         public = self.path.parent / "public"
         public.mkdir()
-        (public / "index.html").write_text("hello from pacend\n")
+        (public / "index.html").write_bytes(b"hello from pacend\n")
         _, admin = self.admin()
         with origin() as upstream:
             for old, new in [(8080, self.port), (9090, self.admin_port), (9001, upstream.server_port)]:
@@ -628,7 +637,7 @@ class Gateway(unittest.TestCase):
                     self.assertLess(time.monotonic(), deadline)
                     time.sleep(.02)
                 self.get(client, "/still-serving", expected=404)
-                process.terminate()
+                drain(process)
                 self.assertEqual(process.wait(timeout=5), 0)
             finally:
                 if process.poll() is None:
@@ -897,7 +906,7 @@ class Gateway(unittest.TestCase):
                 client = self.client()
                 reply = fetch("paused")
                 self.assertEqual(reply.read(1024), data[:1024])
-                process.terminate()
+                drain(process)
                 server.release.set()
                 self.assertEqual(reply.read(), data[1024:threshold])
                 # Let this drain finish before run_server considers sending SIGTERM again.
@@ -1056,7 +1065,7 @@ upstreams = ["http://127.0.0.1:{first.server_port}", "http://127.0.0.1:{second.s
                 client = self.client()
                 client.request("GET", "/api/slow", headers={"Host": "localhost"})
                 self.assertTrue(a.started.wait(3))
-                process.terminate()
+                drain(process)
                 a.release.set()
                 self.assertTrue(client.getresponse().read().endswith(b" /api/slow"))
                 process.wait(timeout=5)
@@ -1202,6 +1211,12 @@ directory = "public"
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        # A Windows CI service may have no console to deliver group events to.
+        import ctypes
+        if not ctypes.windll.kernel32.GetConsoleCP():
+            if not ctypes.windll.kernel32.AllocConsole():
+                raise ctypes.WinError()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--bundle", type=Path, help="Check an extracted distribution and its manifest")

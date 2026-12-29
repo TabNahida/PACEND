@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Adapted from PACE v1.4.1 (MIT, see gateway/licenses/pace.txt).
-"""Validate pacend or paced and write a reproducible tar.gz and SHA-256 sidecar."""
+"""Validate pacend or paced and write a reproducible archive and SHA-256 sidecar."""
 
 import argparse
 import gzip
@@ -14,6 +14,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ APP = ROOT / "gateway"
 FULL = {"http1", "tls", "http2", "http3", "dns"}
 CONFIGS = ("nginx.conf", "openresty.conf", "echo.lua", "html/index.html")
 PROFILES = ("minimal", "full", "integrated")
-LINUX_LIMITS = {"GLIBC": "2.28", "GLIBCXX": "3.4.25", "CXXABI": "1.3.11"}
+LINUX_GLIBC = "2.17"
 
 
 def version_tuple(version):
@@ -64,6 +65,17 @@ def inspect(staged):
 
 def dependencies(binary):
     system = platform.system()
+    if system == "Windows":
+        meta = output("dumpbin", "/nologo", "/headers", "/dependents", binary)
+        if not re.search(r"^\s*8664 machine \(x64\)", meta, re.M | re.I):
+            raise ValueError("expected an x64 Windows executable")
+        libraries = sorted(set(re.findall(r"^\s*([\w.-]+\.dll)\s*$", meta.lower(), re.M)))
+        allowed = {"advapi32.dll", "bcrypt.dll", "crypt32.dll", "dnsapi.dll", "iphlpapi.dll", "kernel32.dll",
+                   "mswsock.dll", "ncrypt.dll", "ntdll.dll", "ole32.dll", "secur32.dll", "shell32.dll",
+                   "user32.dll", "userenv.dll", "ws2_32.dll"}
+        if "kernel32.dll" not in libraries or not set(libraries) <= allowed:
+            raise ValueError(f"unexpected Windows dependencies: {libraries}")
+        return {"os": "windows", "arch": "x86_64", "libraries": libraries}
     if system == "Darwin":
         # The interpreter can run under Rosetta or launch a translated executable.
         arch = output("lipo", "-archs", binary).strip()
@@ -76,9 +88,10 @@ def dependencies(binary):
         if not minimum:
             raise ValueError("missing minimum macOS version")
         return {"os": "macos", "arch": arch, "libraries": sorted(paths), "min_macos": minimum[1]}
-    if system != "Linux":
-        raise ValueError("package on a Linux or macOS build host")
-    meta = output("readelf", "--wide", "--file-header", "--dynamic", "--version-info", binary)
+    if system not in ("Linux", "FreeBSD"):
+        raise ValueError(f"unsupported package host: {system}")
+    meta = output("readelf", "-h", "-d", binary) if system == "FreeBSD" else output(
+        "readelf", "--wide", "--file-header", "--dynamic", "--version-info", binary)
     arch = re.search(r"^\s*Machine:\s+(.+)$", meta, re.MULTILINE)
     name = {"AArch64": "arm64", "Advanced Micro Devices X86-64": "x86_64"}.get(arch[1].strip() if arch else "")
     if not name:
@@ -86,10 +99,17 @@ def dependencies(binary):
     paths = re.findall(r"\(NEEDED\).+?\[([^\]]+)\]", meta)
     allowed = {"libc.so.6", "libm.so.6", "libstdc++.so.6", "libgcc_s.so.1", "libpthread.so.0",
                "libdl.so.2", "librt.so.1", "libatomic.so.1", "libz.so.1", "ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1"}
+    if system == "FreeBSD":
+        allowed = {"libc.so.7", "libc++.so.1", "libcxxrt.so.1", "libgcc_s.so.1", "libm.so.5", "libthr.so.3",
+                   "libutil.so.9", "libz.so.6", "libexecinfo.so.1", "libkvm.so.7", "librt.so.1"}
+        if "libc.so.7" not in paths:
+            raise ValueError("expected a dynamically linked FreeBSD executable")
     if not set(paths) <= allowed:
         raise ValueError("unexpected runtime dependencies: " + ", ".join(sorted(set(paths) - allowed)))
     if re.search(r"\((?:RUNPATH|RPATH)\)", meta):
         raise ValueError("build without embedded library search paths before packaging")
+    if system == "FreeBSD":
+        return {"os": "freebsd", "arch": name, "libraries": sorted(paths), "release": platform.release()}
     versions = {}
     for library in ("GLIBC", "GLIBCXX", "CXXABI"):
         labels = re.findall(r"\bName: " + library + r"_([0-9]+(?:\.[0-9]+)+)", meta)
@@ -100,6 +120,10 @@ def dependencies(binary):
 
 def check_runtime(target, profile):
     """Enforce published baselines on release builds, not ordinary developer builds."""
+    if target["os"] in ("freebsd", "windows"):
+        if target["arch"] != "x86_64" or (target["os"] == "windows" and profile == "integrated"):
+            raise ValueError("unsupported release architecture or profile")
+        return
     if target["os"] == "macos":
         # PACE uses SecTrustCopyCertificateChain directly in the TLS profiles.
         expected = "11.0" if profile == "minimal" else "12.0"
@@ -109,10 +133,10 @@ def check_runtime(target, profile):
     symbols = target["required_symbol_versions"]
     if "GLIBC" not in symbols:
         raise ValueError("missing glibc version information")
-    for library, actual in symbols.items():
-        limit = LINUX_LIMITS[library]
-        if version_tuple(actual) > version_tuple(limit):
-            raise ValueError(f"requires {library}_{actual}, release limit is {library}_{limit}")
+    if version_tuple(symbols["GLIBC"]) > version_tuple(LINUX_GLIBC):
+        raise ValueError(f"requires GLIBC_{symbols['GLIBC']}, release limit is GLIBC_{LINUX_GLIBC}")
+    if {"GLIBCXX", "CXXABI"} & symbols.keys() or {"libstdc++.so.6", "libgcc_s.so.1"} & set(target["libraries"]):
+        raise ValueError("release binaries must link libstdc++ and libgcc statically")
 
 
 def notice_files(info, extra, libraries=(), system=None):
@@ -164,22 +188,29 @@ def package(binary, directory, extra=(), expected_profile=None):
             path = stage / name
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(data)
-        staged = stage / "pacend"
+        staged = stage / ("paced.exe" if platform.system() == "Windows" else "pacend")
+        if staged.name != "pacend":
+            (stage / "pacend").rename(staged)
         staged.chmod(0o755)
         info = inspect(staged)
         target = dependencies(staged)
         if info["gateway_only"]:
             program = "paced"
             profile = "minimal" if info["crypto"] == "none" else "full"
-            files[program] = files.pop("pacend")
+            files["paced.exe" if target["os"] == "windows" else program] = files.pop("pacend")
         else:
             program, profile = "pacend", "integrated"
             for name in CONFIGS:
                 files["conf/" + name] = (ROOT / "conf" / name).read_bytes()
+            if target["os"] == "linux":
+                files["pacend-el7.service"] = (APP / "pacend-el7.service").read_bytes()
         if expected_profile and profile != expected_profile:
             raise ValueError(f"expected {expected_profile}, got {profile}")
-        unit = program + ".service"
-        files[unit] = (APP / unit).read_bytes()
+        if target["os"] in ("windows", "freebsd"):
+            check_runtime(target, profile)
+        else:
+            unit = program + ".service"
+            files[unit] = (APP / unit).read_bytes()
         files.update(notice_files(info, extra, target["libraries"], target["os"]))
         manifest = {"build": info, "target": target, "program": program, "profile": profile,
                     "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
@@ -188,10 +219,16 @@ def package(binary, directory, extra=(), expected_profile=None):
         files["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
         # A descriptive name keeps separate builds on the same machine distinct.
         base = "-".join([program, info["version"], target["os"], target["arch"], profile])
-        archive = stage / (base + ".tar.gz")
-        write_tar(archive, base, files, program)
+        if target["os"] == "windows":
+            archive = stage / (base + ".zip")
+            with zipfile.ZipFile(archive, "w") as package_zip:
+                for name, data in sorted(files.items()):
+                    package_zip.writestr(zipfile.ZipInfo(f"{base}/{name}"), data, compress_type=zipfile.ZIP_DEFLATED)
+        else:
+            archive = stage / (base + ".tar.gz")
+            write_tar(archive, base, files, program)
         checksum = stage / (archive.name + ".sha256")
-        checksum.write_text(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n", encoding="ascii")
+        checksum.write_bytes(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n".encode("ascii"))
         archive.replace(directory / archive.name)
         checksum.replace(directory / checksum.name)
         return directory / archive.name

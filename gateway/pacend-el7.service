@@ -1,0 +1,22 @@
+[Unit]
+Description=PACEND HTTP server (CentOS 7)
+After=network.target
+
+[Service]
+Type=simple
+User=pacend
+Group=pacend
+ExecStartPre=/usr/local/bin/pacend -t -c /etc/pacend/nginx.conf
+ExecStart=/usr/local/bin/pacend -c /etc/pacend/nginx.conf
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0027
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

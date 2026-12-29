@@ -19,7 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: xmake-io/github-action-setup-xmake@v1
-        if: runner.os == 'macOS'
         with:
           xmake-version: '3.1.2'
       - uses: actions/setup-python@v5
@@ -39,6 +38,21 @@ jobs:
           test -x "$binary"
           python -B scripts/package_gateway.py "$binary" --check-runtime "${{ matrix.profile }}"
           echo "PACEND_BINARY=$binary" >> "$GITHUB_ENV"
+      - name: Run on glibc 2.17
+        if: runner.os == 'Linux'
+        run: |
+          case "$(uname -m)" in
+            x86_64) image=quay.io/pypa/manylinux2014_x86_64@sha256:f81113e126974508e12937930bb5a5bcee46584068c63bad39b0c2f55b9ed302 ;;
+            aarch64) image=quay.io/pypa/manylinux2014_aarch64@sha256:e4d7d26b1d37a6b0d7a81375578c40f30caeed714f4c4e4ef0d2bce2468dc8db ;;
+          esac
+          docker run --rm --network none -v "$PWD/tests:/tests:ro" -v "$PWD/gateway:/gateway:ro" \
+            -v "$PACEND_BINARY:/server:ro" "$image" bash -ec '
+              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.17"
+              /server check -c /gateway/static.toml
+              if [[ "$1" == integrated ]]; then
+                /opt/python/cp313-cp313/bin/python3 -B /tests/integration.py /server
+              fi
+            ' bash "${{ matrix.profile }}"
       - name: Verify and run extracted archive
         shell: bash
         run: |
@@ -72,5 +86,86 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.profile == 'integrated' && 'pacend' || 'paced' }}-${{ matrix.os }}-${{ matrix.profile }}
+          path: dist/
+          if-no-files-found: error
+
+  freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [minimal, full, integrated]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          release: '14.4'
+          prepare: |
+            set -eu
+            pkg install -y python3 git pkgconf gmake cmake ninja curl unzip gsed bash perl5
+            curl -fsSL --retry 3 -o /tmp/xmake.tar.gz https://github.com/xmake-io/xmake/releases/download/v3.1.2/xmake-v3.1.2.tar.gz
+            test "$(sha256 -q /tmp/xmake.tar.gz)" = 0e068e76c66dddd87573a31b77f37c8c4ebe7d50b0fb48d507dcb902c77e6cc4
+            tar xzf /tmp/xmake.tar.gz -C /tmp
+            (cd /tmp/xmake-3.1.2 && ./configure && gmake -j4 && gmake install)
+          run: |
+            set -eu
+            export XMAKE_ROOT=y
+            python3 -B tests/test_gateway_package.py
+            scripts/build_release.sh "${{ matrix.profile }}" /tmp/bin
+            case "${{ matrix.profile }}" in
+              integrated) binary=/tmp/bin/pacend ;;
+              *) binary=/tmp/bin/paced ;;
+            esac
+            python3 -B scripts/package_gateway.py "$binary" --check-runtime "${{ matrix.profile }}"
+            if [ "${{ matrix.profile }}" = minimal ]; then
+              set -- --crypto none --expect-features http1
+            else
+              set -- --tls --http2 --http3 --crypto openssl --expect-features http1,tls,http2,http3,dns
+            fi
+            scripts/check_gateway_bundle.sh "$binary" dist --profile "${{ matrix.profile }}" "$@" -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.profile == 'integrated' && 'pacend' || 'paced' }}-freebsd-14.4-${{ matrix.profile }}
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [minimal, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: '3.1.2'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build and run the Windows PACED archive
+        shell: bash
+        env:
+          PYTHON: python
+          PYTHONUTF8: '1'
+        run: |
+          python -B tests/test_gateway_package.py
+          scripts/check_gateway_standalone.sh "${{ matrix.profile }}" standalone -p windows -a x64
+          binary=standalone/build/windows/x64/release/paced.exe
+          python -B scripts/package_gateway.py "$binary" --check-runtime "${{ matrix.profile }}"
+          tests=(--crypto none --expect-features http1)
+          if [[ "${{ matrix.profile }}" == full ]]; then
+            python -m pip install aioquic==1.10.0
+            tests=(--tls --http2 --http3 --crypto openssl --aioquic --expect-features http1,tls,http2,http3,dns)
+          fi
+          scripts/check_gateway_bundle.sh "$binary" dist --profile "${{ matrix.profile }}" "${tests[@]}" -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paced-windows-x64-${{ matrix.profile }}
           path: dist/
           if-no-files-found: error

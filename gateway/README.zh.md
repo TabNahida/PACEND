@@ -1,4 +1,4 @@
-<!-- source-hash: 1c6a01042e2e -->
+<!-- source-hash: 1f4004bbfb68 -->
 
 # PACEND 网关
 
@@ -127,6 +127,8 @@ POSIX 明文 HTTP/1.1 直连代理的计时持续到下游写完或中断。日�
 ## 校验和停机
 
 `check` 检查配置、静态目录、证书和编译特性，不绑定端口，不探测上游。未知字段、重复站点和无效配置会导致非零退出。端口冲突在 `run` 时报告。在 POSIX 系统上启用 TLS 后，SIGHUP 只重载证书，失败时保留原证书。修改 TOML 后需重启。SIGTERM 或 Ctrl+C 触发优雅停止，默认等待在途请求最多 30 秒。
+
+在 CentOS 7 的 systemd 219 上，Linux **PACEND 集成包**提供 `pacend-el7.service`，读取 Nginx 配置。创建名为 `pacend` 的专用系统用户和同名组。将可执行文件安装到 `/usr/local/bin/pacend`，把 `conf/` 里的内容放入 `/etc/pacend/`，并允许该账户读取。沿用示例的前台运行方式和非特权端口。把服务文件放进 `/etc/systemd/system/`，依次执行 `systemctl daemon-reload`、`systemctl start pacend-el7` 和 `curl -fsS http://127.0.0.1:8080/health`。下方 TOML 服务示例需要新版 systemd 的功能。
 
 独立版使用 `paced.service`，对应 `/usr/local/bin/paced` 和 `/etc/paced/pace.toml`。相关日志目录与服务控制命令也使用 `paced`。
 

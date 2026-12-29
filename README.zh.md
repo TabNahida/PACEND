@@ -1,16 +1,16 @@
-<!-- source-hash: b09422afc204 -->
+<!-- source-hash: d2fe295d24b3 -->
 
 <p align="center"><img src="docs/assets/pacend.svg" width="100%" alt="PACEND · HTTP/1.1 · HTTP/2 · HTTP/3"></p>
 
 [English](README.md) · [文档目录](docs/README.zh.md) · [Nginx 兼容范围](docs/reference/nginx.zh.md) · [性能实测](docs/performance/README.zh.md)
 
-**PACEND 是面向 Linux 和 macOS 的 C++23 HTTP 服务器。** 你可以沿用已有的 Nginx 配置，托管静态站点、反向代理请求或运行 Lua 脚本。同一个程序也能直接读取 `paced` 的 TOML。[PACE](https://github.com/TabNahida/PACE) 提供 HTTP 协议栈、TLS、路由和反向代理，构建和运行都无需安装 Nginx。
+**PACEND 是基于 PACE 的 C++23 HTTP 服务器。** 你可以沿用已有的 Nginx 配置，托管静态站点、反向代理请求或运行 Lua 脚本。同一个程序也能直接读取 `paced` 的 TOML。[PACE](https://github.com/TabNahida/PACE) 提供 HTTP 协议栈、TLS、路由和反向代理，构建和运行都无需安装 Nginx。
 
 ## 下载预发布版
 
-在 [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) 中选择系统和架构。Linux 和 macOS 均提供 `x86_64` 与 `arm64`。下载同名的 `.tar.gz` 和 `.tar.gz.sha256`，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
+[v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) 提供 Linux 和 macOS 的 `x86_64`、`arm64` 预编译包。`main` 的构建矩阵还包括 FreeBSD amd64 和 Windows x64 独立版 PACED。详见[平台范围](docs/reference/build.zh.md#平台范围)。下载压缩包和同名的 `.sha256` 文件，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
 
-预编译包面向 glibc 2.28 及以上的 Linux。macOS 上，集成版与完整版的部署目标为 12.0，精简版为 11.0。详见[运行库与构建要求](docs/reference/build.zh.md)。
+已发布的 `v0.1.0-alpha` Linux 包面向 glibc 2.28，`main` 上的发行构建已将目标降至 glibc 2.17。macOS 上，集成版与完整版的部署目标为 12.0，精简版为 11.0。详见[运行库与构建要求](docs/reference/build.zh.md)。
 
 | 压缩包 | 程序 | 用途 |
 |---|---|---|

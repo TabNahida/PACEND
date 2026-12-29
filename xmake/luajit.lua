@@ -7,12 +7,12 @@ package("pacend-luajit")
     add_versions("2.1.20260109", "707c12bf00dafdfd3899b1a6c36435dbbf6c7022")
     add_links("luajit")
     add_syslinks("m", "dl")
-    on_install("macosx", "linux", function (package)
+    on_install("macosx", "linux", "bsd", function (package)
         local args = {"-C", "src", "-j4", "BUILDMODE=static", "libluajit.a"}
         if package:is_plat("macosx") then
             table.insert(args, "MACOSX_DEPLOYMENT_TARGET=" .. (os.getenv("MACOSX_DEPLOYMENT_TARGET") or "11.0"))
         end
-        os.vrunv("make", args)
+        os.vrunv(package:is_plat("bsd") and "gmake" or "make", args)
         os.cp("src/libluajit.a", package:installdir("lib"))
         for _, header in ipairs({"lua.h", "lua.hpp", "lualib.h", "luaconf.h", "lauxlib.h", "luajit.h"}) do
             os.cp("src/" .. header, package:installdir("include"))

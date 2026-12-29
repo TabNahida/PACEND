@@ -2,13 +2,13 @@
 
 [简体中文](README.zh.md) · [Documentation](docs/README.md) · [Nginx compatibility](docs/reference/nginx.md) · [Measurements](docs/performance/README.md)
 
-**PACEND is a C++23 HTTP server for Linux and macOS.** Serve static sites, forward requests or run Lua handlers using an existing Nginx configuration. The same binary also reads `paced` TOML. [PACE](https://github.com/TabNahida/PACE) provides the HTTP stack, TLS, routing and reverse proxy. PACEND runs independently of Nginx.
+**PACEND is a C++23 HTTP server built on PACE.** Serve static sites, forward requests or run Lua handlers using an existing Nginx configuration. The same binary also reads `paced` TOML. [PACE](https://github.com/TabNahida/PACE) provides the HTTP stack, TLS, routing and reverse proxy. PACEND runs independently of Nginx.
 
 ## Download the prerelease
 
-Choose your OS and architecture on [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha). Linux and macOS each have `x86_64` and `arm64` packages. Download the matching `.tar.gz` and `.tar.gz.sha256` files. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
+Choose a package from [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) for Linux or macOS on `x86_64` or `arm64`. The build matrix on `main` also includes FreeBSD amd64 and standalone PACED for Windows x64. See [platform coverage](docs/reference/build.md#platform-coverage). Download the archive and matching `.sha256` file. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
 
-Linux binaries target glibc 2.28 or later. On macOS the deployment targets are 12.0 for integrated and full, and 11.0 for minimal. See [runtime and build requirements](docs/reference/build.md).
+The published `v0.1.0-alpha` Linux packages target glibc 2.28. The release build on `main` targets glibc 2.17. On macOS the deployment targets are 12.0 for integrated and full, and 11.0 for minimal. See [runtime and build requirements](docs/reference/build.md).
 
 | Archive | Binary | Use |
 |---|---|---|

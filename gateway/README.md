@@ -186,6 +186,8 @@ a nonzero exit code. `run` also detects bind errors. On POSIX with TLS enabled, 
 retaining the previous set on failure. Restart after editing TOML. SIGTERM or Ctrl+C drains
 in-flight requests for up to 30 seconds by default.
 
+On CentOS 7 with systemd 219, the Linux **PACEND integrated** archive includes `pacend-el7.service` for the Nginx configuration. Create a dedicated system user and group named `pacend`. Install the executable at `/usr/local/bin/pacend`, put the contents of `conf/` in `/etc/pacend/` and grant the account read access. Use a foreground configuration and an unprivileged port, as in the bundled example. Install the unit under `/etc/systemd/system/`, run `systemctl daemon-reload` and `systemctl start pacend-el7`, then check `curl -fsS http://127.0.0.1:8080/health`. The TOML units below require newer systemd features.
+
 The standalone unit `paced.service` uses `/usr/local/bin/paced` and `/etc/paced/pace.toml`. Use `paced` for its log directory and service commands.
 
 The integrated `pacend.service` unit expects `/usr/local/bin/pacend` and `/etc/pacend/pace.toml`.

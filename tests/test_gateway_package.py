@@ -7,6 +7,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 
@@ -40,6 +41,7 @@ class GatewayPackage(unittest.TestCase):
                 self.assertEqual(manifest["profile"], "minimal")
                 self.assertEqual(manifest["program"], "paced")
                 self.assertIn("paced.service", manifest["sha256"])
+                self.assertNotIn("pacend-el7.service", manifest["sha256"])
                 self.assertNotIn("pacend", manifest["sha256"])
                 self.assertNotIn("conf/nginx.conf", manifest["sha256"])
                 for page in ("README", "tutorial", "MIGRATION"):
@@ -78,7 +80,8 @@ class GatewayPackage(unittest.TestCase):
                     self.assertTrue(link.issym())
                     self.assertEqual(link.linkname, "pacend")
                 for name in ("conf/nginx.conf", "conf/html/index.html", "conf/openresty.conf", "conf/echo.lua",
-                             "pacend.service", "licenses/luajit.txt", "licenses/pcre2.txt", "licenses/mimalloc.txt"):
+                             "pacend.service", "pacend-el7.service", "licenses/luajit.txt", "licenses/pcre2.txt",
+                             "licenses/mimalloc.txt"):
                     self.assertIn(name, manifest["sha256"])
                 self.assertNotIn("paced", manifest["sha256"])
 
@@ -100,6 +103,46 @@ class GatewayPackage(unittest.TestCase):
             with mock.patch.object(bundle.platform, "system", return_value="Darwin"), \
                     mock.patch.object(bundle, "output", side_effect=output), self.assertRaises(ValueError):
                 bundle.dependencies(Path("pacend"))
+
+    def test_freebsd_uses_base_system_libraries(self):
+        elf = """  Machine: Advanced Micro Devices X86-64
+ 0x00000001 (NEEDED) Shared library: [libc.so.7]
+ 0x00000001 (NEEDED) Shared library: [libc++.so.1]
+"""
+        with mock.patch.object(bundle.platform, "system", return_value="FreeBSD"), \
+                mock.patch.object(bundle, "output", return_value=elf) as readelf:
+            result = bundle.dependencies(Path("pacend"))
+            self.assertEqual(result["os"], "freebsd")
+            self.assertEqual(result["libraries"], ["libc++.so.1", "libc.so.7"])
+            bundle.check_runtime(result, "integrated")
+            for entry in ("(NEEDED) Shared library: [libssl.so.32]", "(RUNPATH) Library runpath: [/tmp]"):
+                readelf.return_value = elf + entry
+                with self.assertRaises(ValueError):
+                    bundle.dependencies(Path("pacend"))
+
+    def test_windows_standalone_zip(self):
+        pe = "  8664 machine (x64)\n    KERNEL32.dll\n    WS2_32.dll\n"
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(bundle.platform, "system", return_value="Windows"), \
+                mock.patch.object(bundle, "inspect", return_value=self.base), \
+                mock.patch.object(bundle, "output", return_value=pe) as dumpbin:
+            path = Path(work)
+            binary = path / "paced.exe"
+            binary.write_bytes(b"exe")
+            archive = bundle.package(binary, path, expected_profile="minimal")
+            data = archive.read_bytes()
+            self.assertEqual(bundle.package(binary, path).read_bytes(), data)
+            self.assertEqual(archive.name, f"paced-{self.base['version']}-windows-x86_64-minimal.zip")
+            with zipfile.ZipFile(archive) as package:
+                manifest = json.loads(package.read(archive.stem + "/manifest.json"))
+                self.assertEqual(package.read(archive.stem + "/paced.exe"), b"exe")
+                self.assertNotIn("paced.service", manifest["sha256"])
+                self.assertIn("paced.exe", manifest["sha256"])
+                with self.assertRaises(ValueError):
+                    bundle.check_runtime(manifest["target"], "integrated")
+            for meta in (pe.replace("8664", "AA64"), pe + "  VCRUNTIME140.dll\n", pe + "  libssl-3-x64.dll\n"):
+                dumpbin.return_value = meta
+                with self.assertRaises(ValueError):
+                    bundle.dependencies(binary)
 
     def test_embedded_build_paths_prevent_distribution(self):
         for entry in ("(NEEDED) Shared library: [libcrypto.so.3]", "(RPATH) Library rpath: [/build]",
@@ -133,13 +176,15 @@ class GatewayPackage(unittest.TestCase):
             bundle.notice_files(self.base, [bundle.APP / "licenses/glaze.txt"])
 
     def test_linux_release_symbol_ceilings(self):
-        def check(**versions):
-            bundle.check_runtime({"os": "linux", "required_symbol_versions": versions}, "integrated")
+        def check(libraries=(), **versions):
+            bundle.check_runtime({"os": "linux", "libraries": libraries, "required_symbol_versions": versions},
+                                 "integrated")
 
-        check(GLIBC="2.28", GLIBCXX="3.4.25", CXXABI="1.3.11")
+        check(GLIBC="2.17", libraries=["libc.so.6", "libpthread.so.0"])
         check(GLIBC="2.9")
-        for bad in ({}, {"GLIBC": "2.38"}, {"GLIBC": "2.28", "GLIBCXX": "3.4.31"},
-                    {"GLIBC": "2.28", "CXXABI": "1.3.15"}):
+        for bad in ({}, {"GLIBC": "2.18"}, {"GLIBC": "2.27"}, {"GLIBC": "2.17", "GLIBCXX": "3.4.22"},
+                    {"GLIBC": "2.17", "CXXABI": "1.3.11"}, {"GLIBC": "2.17", "libraries": ["libstdc++.so.6"]},
+                    {"GLIBC": "2.17", "libraries": ["libgcc_s.so.1"]}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 check(**bad)
 

@@ -12,20 +12,35 @@ if [ "${1:-}" = --profile ]; then
     shift 2
 fi
 archive=$("${PYTHON:-python3}" -B scripts/package_gateway.py "$binary" --output "$out" ${profile:+--profile="$profile"})
+if command -v cygpath >/dev/null 2>&1; then
+    archive=$(cygpath -u "$(printf '%s' "$archive" | tr -d '\r')")
+fi
 name=$(basename "$archive")
 (
     cd "$out"
     if command -v sha256sum >/dev/null 2>&1; then
         sha256sum -c "$name.sha256"
+    elif command -v sha256 >/dev/null 2>&1; then
+        sha256 -c "$(cut -d ' ' -f 1 "$name.sha256")" "$name"
     else
         shasum -a 256 -c "$name.sha256"
     fi
 )
 unpacked=$(mktemp -d "${TMPDIR:-/tmp}/pacend-test.XXXXXX")
 trap 'rm -rf "$unpacked"' EXIT
-tar -xzf "$archive" -C "$unpacked"
-bundle="$unpacked/${name%.tar.gz}"
 program=${name%%-*}
+case "$name" in
+    *.zip)
+        "${PYTHON:-python3}" -m zipfile -e "$archive" "$unpacked"
+        bundle="$unpacked/${name%.zip}"
+        program="$program.exe"
+        ;;
+    *.tar.gz)
+        tar -xzf "$archive" -C "$unpacked"
+        bundle="$unpacked/${name%.tar.gz}"
+        ;;
+    *) exit 2 ;;
+esac
 "$bundle/$program" check -c "$bundle/pace.toml"
 "$bundle/$program" check -c "$bundle/static.toml"
 if [ "$program" = pacend ]; then

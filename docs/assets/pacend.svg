@@ -9,7 +9,7 @@
   <rect x="426" y="13" width="678" height="211" rx="16" fill="url(#grid)"/>
   <g font-family="system-ui, sans-serif">
     <text x="48" y="126" fill="#f4fcff" font-size="82" letter-spacing="-3" font-weight="800">PACE<tspan fill="#65e4c7">ND</tspan></text>
-    <text x="54" y="172" fill="#b9dbdf" font-size="20" letter-spacing="2">C++23   /   Linux   /   macOS</text>
+    <text x="54" y="172" fill="#b9dbdf" font-size="20" letter-spacing="2">C++23   /   PACE   /   LuaJIT</text>
   </g>
   <g fill="none" stroke="#64dec0" stroke-width="2">
     <path d="M626 77H663Q676 77 676 90V144Q676 158 663 158H626M676 117H740M838 117H941M892 117V71Q892 58 905 58H941M892 117V163Q892 176 905 176H941"/>

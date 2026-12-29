@@ -6,7 +6,8 @@ set_languages("cxx23")
 set_warnings("allextra")
 add_rules("mode.debug", "mode.release", "mode.releasedbg")
 
-option("gateway_profile", {default = "integrated", values = {"integrated", "minimal", "full"},
+local default_profile = is_plat("windows") and "full" or "integrated"
+option("gateway_profile", {default = default_profile, values = {"integrated", "minimal", "full"},
     showmenu = true, description = "Integrated server or standalone TOML gateway (minimal HTTP/1 or full)"})
 option("lua", {default = true, showmenu = true, description = "Enable OpenResty-style LuaJIT handlers"})
 option("mimalloc", {default = true, showmenu = true, description = "Use mimalloc in Linux release builds"})
@@ -51,9 +52,14 @@ if trim_sections then
 end
 
 -- The gateway consumes installed PACE libraries. TOML stays in PACEND.
-local gateway = get_config("gateway_profile") or "integrated"
+local gateway = get_config("gateway_profile") or default_profile
 local integrated = gateway == "integrated"
 local full = gateway ~= "minimal"
+if is_plat("windows") then
+    assert(not integrated, "Native Windows supports --gateway_profile=full or --gateway_profile=minimal")
+    set_encodings("utf-8")
+    set_runtimes(is_mode("debug") and "MTd" or "MT")
+end
 local pace_revision = "1.4.1"
 add_requires("tab-repo@pace " .. pace_revision, {alias = "pace", configs = {
     cxxstandard = "cxx23", dns = full, tls = full, http2 = full, http3 = full,
@@ -64,7 +70,12 @@ add_requires("glaze v9.1.0")
 if integrated then
     -- Keep release binaries independent of Homebrew and distro-specific PCRE2/LuaJIT.
     add_requires("pcre2 10.50", {system = false, configs = {shared = false}})
-    add_requires("zlib")
+    -- A release sysroot must not pick up the build host's zlib headers or binary.
+    if is_plat("linux") and is_mode("release") then
+        add_requires("zlib", {system = false, configs = {shared = false}})
+    else
+        add_requires("zlib")
+    end
 end
 if integrated and has_config("lua") then
     includes("xmake/luajit.lua")
