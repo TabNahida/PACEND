@@ -26,9 +26,11 @@ strip_prefix = true
 upstreams = ["http://127.0.0.1:9001"]
 ```
 
+Use `./paced` for standalone archives. In the integrated archive replace `./paced` with `./pacend`.
+
 ```sh
-./pacend check -c example.toml
-./pacend run -c example.toml
+./paced check -c example.toml
+./paced run -c example.toml
 ```
 
 Check the listeners in another terminal.

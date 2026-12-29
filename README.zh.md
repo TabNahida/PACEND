@@ -1,10 +1,22 @@
-<!-- source-hash: f3f92e08a895 -->
+<!-- source-hash: f193f61215cf -->
 
 <p align="center"><img src="docs/assets/pacend.svg" width="100%" alt="PACEND · HTTP/1.1 · HTTP/2 · HTTP/3"></p>
 
 [English](README.md) · [文档目录](docs/README.zh.md) · [Nginx 兼容范围](docs/reference/nginx.zh.md) · [性能实测](docs/performance/README.zh.md)
 
 **PACEND 是面向 Linux 和 macOS 的 C++23 HTTP 服务器。** 你可以沿用已有的 Nginx 配置，托管静态站点、反向代理请求或运行 Lua 脚本。同一个程序也能直接读取 `paced` 的 TOML。[PACE](https://github.com/TabNahida/PACE) 提供 HTTP 协议栈、TLS、路由和反向代理，构建和运行都无需安装 Nginx。
+
+## 下载预发布版
+
+在 [v0.2.0-alpha.1](https://github.com/TabNahida/PACEND/releases/tag/v0.2.0-alpha.1) 中选择系统和架构。Linux 和 macOS 均提供 `x86_64` 与 `arm64`。下载同名的 `.tar.gz` 和 `.tar.gz.sha256`，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
+
+| 压缩包 | 程序 | 用途 |
+|---|---|---|
+| `pacend-…-integrated` | `pacend` | Nginx 配置、LuaJIT、TOML。附 `nginx` 和 `openresty` 入口。 |
+| `paced-…-full` | `paced` | 独立 TOML 网关，支持 TLS、DNS、HTTP/2 和 HTTP/3。 |
+| `paced-…-minimal` | `paced` | 独立 TOML 网关，仅明文 HTTP/1.1，源站使用数字地址。 |
+
+解压后进入对应目录。集成版运行 `./pacend -t -c conf/nginx.conf`，再运行 `./pacend -c conf/nginx.conf`。独立版运行 `./paced check -c static.toml`，再运行 `./paced run -c static.toml`。两个示例默认都监听 `127.0.0.1:8080`，请分开启动。
 
 ## 启动本地站点
 

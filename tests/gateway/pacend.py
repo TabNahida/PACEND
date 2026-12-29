@@ -320,9 +320,15 @@ class Gateway(unittest.TestCase):
     def test_ready_to_run_static_site(self):
         files = BUNDLE or Path(__file__).resolve().parents[2] / "gateway"
         if BUNDLE:
-            self.assertEqual(BINARY, (files / "pacend").resolve())
             manifest = json.loads((files / "manifest.json").read_text())
             self.assertEqual(manifest["build"], json.loads(subprocess.check_output([BINARY, "--features"], timeout=5)))
+            program = "paced" if manifest["build"]["gateway_only"] else "pacend"
+            self.assertEqual(manifest["program"], program)
+            self.assertEqual(BINARY, (files / program).resolve())
+            self.assertTrue((files / (program + ".service")).is_file())
+            if program == "pacend":
+                for alias in ("nginx", "openresty"):
+                    self.assertEqual((files / alias).readlink(), Path("pacend"))
             expected = manifest["sha256"]
             self.assertEqual(set(expected), {p.relative_to(files).as_posix() for p in files.rglob("*")
                                              if p.is_file() and p.name != "manifest.json"})
@@ -377,7 +383,8 @@ class Gateway(unittest.TestCase):
     def test_build_features(self):
         features = json.loads(subprocess.check_output([BINARY, "--features"], text=True, timeout=5))
         version = subprocess.check_output([BINARY, "--version"], text=True, timeout=5).strip()
-        self.assertEqual(version, f"pacend {features['version']} crypto={features['crypto']}")
+        program = "paced" if features["gateway_only"] else "pacend"
+        self.assertEqual(version, f"{program} {features['version']} crypto={features['crypto']}")
         enabled = features["features"]
         if EXPECT_FEATURES:
             self.assertCountEqual(enabled, EXPECT_FEATURES.split(","))

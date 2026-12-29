@@ -1,10 +1,10 @@
-<!-- source-hash: af7fc63d194e -->
+<!-- source-hash: 99ef19e3d4d6 -->
 
 # 03 · 运行 TOML 网关
 
 [English](03-gateway.md) · [文档目录](../README.zh.md)
 
-集成版和两种独立网关都可以完成本节。以下命令从源码根目录执行。如果使用解压后的发行包，把 `xmake run pacend` 换成 `./pacend`，并去掉示例路径里的 `gateway/`。
+集成版和两种独立网关都可以完成本节。以下命令从源码根目录执行。如果使用解压后的发行包，把 `xmake run pacend` 换成 集成版的 `./pacend` 或独立版的 `./paced`，并去掉示例路径里的 `gateway/`。
 
 ## 运行示例站点
 

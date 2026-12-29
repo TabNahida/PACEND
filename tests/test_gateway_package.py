@@ -37,6 +37,11 @@ class GatewayPackage(unittest.TestCase):
             with tarfile.open(archive, "r:gz") as package:
                 manifest = json.load(package.extractfile(folder + "/manifest.json"))
                 self.assertEqual(manifest["build"], self.base)
+                self.assertEqual(manifest["profile"], "minimal")
+                self.assertEqual(manifest["program"], "paced")
+                self.assertIn("paced.service", manifest["sha256"])
+                self.assertNotIn("pacend", manifest["sha256"])
+                self.assertNotIn("conf/nginx.conf", manifest["sha256"])
                 for page in ("README", "tutorial", "MIGRATION"):
                     for suffix in (".md", ".zh.md"):
                         self.assertIn(page + suffix, manifest["sha256"])
@@ -49,8 +54,33 @@ class GatewayPackage(unittest.TestCase):
                 for name, digest in manifest["sha256"].items():
                     item = package.getmember(folder + "/" + name)
                     self.assertTrue(item.isfile())
-                    self.assertEqual(item.mode, 0o755 if name == "pacend" else 0o644)
+                    self.assertEqual(item.mode, 0o755 if name == "paced" else 0o644)
                     self.assertEqual(hashlib.sha256(package.extractfile(item).read()).hexdigest(), digest)
+
+    def test_integrated_distribution_is_separate(self):
+        info = self.base | {"gateway_only": False, "crypto": "openssl", "features": sorted(bundle.FULL)}
+        target = {"os": "linux", "arch": "x86_64", "libraries": []}
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(bundle, "inspect", return_value=info), \
+                mock.patch.object(bundle, "dependencies", return_value=target):
+            path = Path(work)
+            binary = path / "built"
+            binary.write_bytes(b"integrated")
+            with self.assertRaises(ValueError):
+                bundle.package(binary, path, expected_profile="full")
+            archive = bundle.package(binary, path, expected_profile="integrated")
+            folder = f"pacend-{info['version']}-linux-x86_64-integrated"
+            self.assertEqual(archive.name, folder + ".tar.gz")
+            with tarfile.open(archive) as package:
+                manifest = json.load(package.extractfile(folder + "/manifest.json"))
+                self.assertEqual(manifest["program"], "pacend")
+                for name in ("nginx", "openresty"):
+                    link = package.getmember(folder + "/" + name)
+                    self.assertTrue(link.issym())
+                    self.assertEqual(link.linkname, "pacend")
+                for name in ("conf/nginx.conf", "conf/html/index.html", "conf/openresty.conf", "conf/echo.lua",
+                             "pacend.service", "licenses/luajit.txt", "licenses/pcre2.txt", "licenses/mimalloc.txt"):
+                    self.assertIn(name, manifest["sha256"])
+                self.assertNotIn("paced", manifest["sha256"])
 
     def test_reject_inconsistent_binaries(self):
         for case in [{"gateway_only": False}, {"pace_version": "0.0.1"}, {"version": "0.0.0"},

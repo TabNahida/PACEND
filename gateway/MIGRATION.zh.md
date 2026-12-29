@@ -1,10 +1,12 @@
-<!-- source-hash: 5d2479b6da28 -->
+<!-- source-hash: d390af7cd0cf -->
 
 # 从 paced 1.4.1 迁移
 
 [English](MIGRATION.md) · [网关手册](README.zh.md)
 
 保留 [PACE v1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced) 的 TOML 文件与资源目录。两种独立包都能读取 TOML。集成版还支持 `pacend -t -c nginx.conf` 和 `pacend -c nginx.conf`。
+
+若要保留 `paced` 命令，选择独立版 `full` 或 `minimal`。在新目录用 `./paced check -c FILE` 校验原配置，检查 `paced.service` 里的 `/etc/paced/pace.toml` 路径，停掉旧服务后再切换。下表和后续步骤适用于改用集成版 `pacend` 的部署。
 
 | 旧部署 | 新部署 |
 |---|---|
@@ -37,7 +39,7 @@
 
 1. 核对归档校验和与 `manifest.json` 的运行库要求。查看 `./pacend --features`，在回环地址分别测试 [static.toml](static.toml) 和 [pace.toml](pace.toml)。
 2. 保留旧服务。把资源树复制到 `/etc/pacend`，保持文件、证书和 CA 的相对路径及权限。检查绝对路径和密钥所属组。执行 `./pacend check -c /etc/pacend/pace.toml`。校验不绑定端口、打开日志或连接源站。
-3. 安装程序和[服务单元](pacend.service)。核对 DynamicUser、LogsDirectory 和 TimeoutStopSec。依次执行 `systemctl daemon-reload`、`systemctl stop paced` 和 `systemctl start pacend`。检查响应、日志和指标后再更改开机启动项。
+3. 安装程序和`pacend.service` 服务单元。核对 DynamicUser、LogsDirectory 和 TimeoutStopSec。依次执行 `systemctl daemon-reload`、`systemctl stop paced` 和 `systemctl start pacend`。检查响应、日志和指标后再更改开机启动项。
 4. 修改 TOML 后重启。仅在重载 TLS 证书时使用 SIGHUP。SIGINT 和 SIGTERM 会排空请求。回滚时先停 pacend，再用原文件启动 paced。
 
 ## 验收测试

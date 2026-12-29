@@ -29,8 +29,9 @@ def service(bundle, listen, first, second):
     with tempfile.TemporaryDirectory(dir="/opt", prefix="pace-check-") as staging:
         work = Path(staging)
         work.chmod(0o755)
-        binary = work / "pacend"
-        shutil.copyfile(bundle / "pacend", binary)
+        program = "paced" if (bundle / "paced").exists() else "pacend"
+        binary = work / program
+        shutil.copyfile(bundle / program, binary)
         binary.chmod(0o755)
         config = work / "pace.toml"
         text = (bundle / "pace.toml").read_text()
@@ -39,11 +40,12 @@ def service(bundle, listen, first, second):
         config.write_text(text)
         config.chmod(0o644)
         unit = Path("/run/systemd/system") / (work.name + ".service")
-        sample = (bundle / "pacend.service").read_text()
-        expected = Path(__file__).resolve().parents[2] / "gateway/pacend.service"
+        sample = (bundle / f"{program}.service").read_text()
+        expected = Path(__file__).resolve().parents[2] / "gateway" / f"{program}.service"
         if sample != expected.read_text():
             raise ValueError("test the unit from this checkout")
-        contents = sample.replace("/usr/local/bin/pacend", str(binary)).replace("/etc/pacend/pace.toml", str(config))
+        contents = sample.replace(f"/usr/local/bin/{program}", str(binary)).replace(
+            f"/etc/{program}/pace.toml", str(config))
         with unit.open("x") as stream:
             stream.write(contents)
         try:

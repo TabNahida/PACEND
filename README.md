@@ -4,6 +4,18 @@
 
 **PACEND is a C++23 HTTP server for Linux and macOS.** Serve static sites, forward requests or run Lua handlers using an existing Nginx configuration. The same binary also reads `paced` TOML. [PACE](https://github.com/TabNahida/PACE) provides the HTTP stack, TLS, routing and reverse proxy. PACEND runs independently of Nginx.
 
+## Download the prerelease
+
+Choose your OS and architecture on [v0.2.0-alpha.1](https://github.com/TabNahida/PACEND/releases/tag/v0.2.0-alpha.1). Linux and macOS each have `x86_64` and `arm64` packages. Download the matching `.tar.gz` and `.tar.gz.sha256` files. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
+
+| Archive | Binary | Use |
+|---|---|---|
+| `pacend-…-integrated` | `pacend` | Nginx configuration, LuaJIT and TOML. Includes `nginx` and `openresty` entry points. |
+| `paced-…-full` | `paced` | Standalone TOML gateway with TLS, DNS, HTTP/2 and HTTP/3. |
+| `paced-…-minimal` | `paced` | Standalone TOML gateway for cleartext HTTP/1.1 with numeric upstream addresses. |
+
+In the extracted directory, run `./pacend -t -c conf/nginx.conf` followed by `./pacend -c conf/nginx.conf` for the integrated server. For the standalone gateway run `./paced check -c static.toml` followed by `./paced run -c static.toml`. Both samples bind `127.0.0.1:8080`, so start one at a time.
+
 ## Start a local site
 
 From a source checkout with Git, xmake 3.0+ and a C++23 compiler and standard library, run the following commands. The last command stays in the foreground.

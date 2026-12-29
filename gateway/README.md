@@ -2,21 +2,23 @@
 
 [简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
 
+The standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
+
 From an unpacked distribution run the following commands. Open http://127.0.0.1:8080/ and stop with Ctrl+C.
 For the proxy example, start two origins on ports 9001 and 9002, substitute `pace.toml` for `static.toml`
 and request http://localhost:8080/api/ with Host set to localhost.
 
 ```sh
-./pacend --version
-./pacend --features
-./pacend check -c static.toml
-./pacend run -c static.toml
+./paced --version
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
 From the PACEND source root, build with `xmake f -y -m release --gateway_profile=full` and
 `xmake build pacend`. Use `minimal` for HTTP/1 only. The default `integrated` also accepts nginx.conf.
 The profiles share one Glaze TOML reader and use the installed PACE library.
-Use `python3 scripts/package_gateway.py PATH_TO_PACEND` for a standalone archive with a SHA-256 sidecar.
+Use `python3 scripts/package_gateway.py PATH_TO_BINARY` for a standalone archive with a SHA-256 sidecar.
 
 ## Configuration
 
@@ -184,7 +186,9 @@ a nonzero exit code. `run` also detects bind errors. On POSIX with TLS enabled, 
 retaining the previous set on failure. Restart after editing TOML. SIGTERM or Ctrl+C drains
 in-flight requests for up to 30 seconds by default.
 
-The [systemd unit](pacend.service) expects `/usr/local/bin/pacend` and `/etc/pacend/pace.toml`.
+The standalone unit `paced.service` uses `/usr/local/bin/paced` and `/etc/paced/pace.toml`. Use `paced` for its log directory and service commands.
+
+The integrated `pacend.service` unit expects `/usr/local/bin/pacend` and `/etc/pacend/pace.toml`.
 It checks the configuration before starting and runs as a dynamic user on an unprivileged port.
 Keep files outside home directories and grant that account read access. For private keys use a
 dedicated group via `SupplementaryGroups=` and restrict key access to that group. Keep
@@ -192,7 +196,7 @@ dedicated group via `SupplementaryGroups=` and restrict key access to that group
 deployment. Then `systemctl reload pacend` sends SIGHUP. A build without TLS exits on this signal.
 Check the journal for the result of the certificate reload.
 
-Run `python3 tests/gateway/pacend.py /path/to/pacend` for a minimal build. Append `--tls` for a
+Run `python3 tests/gateway/pacend.py /path/to/paced` for a minimal build. Append `--tls` for a
 TLS build and use Python linked with OpenSSL. The macOS system LibreSSL 2.8.3 client failed
 PACE's TLS 1.2 EMS and secure renegotiation checks in local testing.
 Add `--http2` to check HTTP/2 frame rejections. With aioquic 1.10.0 installed, `--http3 --aioquic` also checks active QUIC connections and HTTP/3 errors. Add `--http3` for a build with HTTP/3. Add `--curl /path/to/curl` to verify negotiated HTTP/2

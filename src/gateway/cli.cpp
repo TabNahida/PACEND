@@ -471,10 +471,15 @@ void configure(http::app& app, http::run_options& options, const fs::path& path,
 int pacend::gateway_main(int argc, char** argv)
 {
     using namespace toml_config;
+#ifdef PACEND_GATEWAY_ONLY
+    constexpr auto program = "paced";
+#else
+    constexpr auto program = "pacend";
+#endif
     const std::string_view action = argc > 1 ? argv[1] : "";
     if (argc == 2 && action == "--version")
     {
-        std::cout << "pacend " << PACEND_VERSION << " crypto=" << paced::crypto_backend() << '\n';
+        std::cout << program << ' ' << PACEND_VERSION << " crypto=" << paced::crypto_backend() << '\n';
         return 0;
     }
     if (argc == 2 && action == "--features")
@@ -507,7 +512,7 @@ int pacend::gateway_main(int argc, char** argv)
     }
     if (argc != 4 || (action != "check" && action != "run") || std::string_view(argv[2]) != "-c")
     {
-        std::cerr << "usage: pacend --version | --features | (check|run) -c FILE.toml\n";
+        std::cerr << "usage: " << program << " --version | --features | (check|run) -c FILE.toml\n";
         return 2;
     }
     try

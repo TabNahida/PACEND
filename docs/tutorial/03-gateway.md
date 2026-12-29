@@ -2,7 +2,7 @@
 
 [简体中文](03-gateway.zh.md) · [Documentation](../README.md)
 
-Use an integrated build or either standalone gateway. In a source checkout, run the commands below. In an unpacked distribution, run `./pacend` in place of `xmake run pacend` and remove `gateway/` from the sample paths.
+Use an integrated build or either standalone gateway. In a source checkout, run the commands below. In an unpacked distribution, use `./pacend` (integrated) or `./paced` (standalone) in place of `xmake run pacend` and remove `gateway/` from the sample paths.
 
 ## Serve the sample
 

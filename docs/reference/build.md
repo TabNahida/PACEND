@@ -6,6 +6,8 @@ Use Git, xmake 3.0+ and a C++23 compiler and standard library on Linux or macOS.
 
 ## Choose a binary
 
+The `integrated` profile produces `pacend`. Both `full` and `minimal` produce `paced`. The xmake target stays `pacend`. Integrated archives require Nginx compatibility and LuaJIT. Building LuaJIT natively also requires Make and a C compiler.
+
 | `--gateway_profile` | Configuration | Protocols |
 |---|---|---|
 | `integrated` (default) | Nginx and TOML, optional Nginx CLI | HTTP/1.1, HTTP/2, HTTP/3, TLS, DNS |
@@ -38,11 +40,11 @@ Use a new directory for each profile. These scripts build against installed PACE
 
 ```sh
 scripts/check_gateway_standalone.sh minimal build-minimal
-scripts/check_gateway_bundle.sh "$(find build-minimal/build -type f -name pacend)" build/distributions \
+scripts/check_gateway_bundle.sh "$(find build-minimal/build -type f -name paced)" build/distributions \
     --crypto none --expect-features http1
 scripts/check_gateway_standalone.sh full build-full
-scripts/check_gateway_bundle.sh "$(find build-full/build -type f -name pacend)" build/distributions \
+scripts/check_gateway_bundle.sh "$(find build-full/build -type f -name paced)" build/distributions \
     --crypto openssl --tls --http2 --http3 --expect-features http1,tls,http2,http3,dns
 ```
 
-To package an existing standalone build, use `python3 scripts/package_gateway.py PATH_TO_PACEND`. Check `manifest.json` for runtime libraries and the minimum macOS or Linux symbol versions. [Additional protocol tests](../contributing/README.md)
+To package any release profile, use `python3 scripts/package_gateway.py PATH_TO_BINARY`. Check `manifest.json` for runtime libraries and the minimum macOS or Linux symbol versions. [Additional protocol tests](../contributing/README.md)

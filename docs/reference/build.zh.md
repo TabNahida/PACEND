@@ -1,4 +1,4 @@
-<!-- source-hash: 19b20bc92672 -->
+<!-- source-hash: 4c51a6f7e8af -->
 
 # 构建选项与依赖
 
@@ -7,6 +7,8 @@
 在 Linux 或 macOS 上准备 Git、xmake 3.0+ 和 C++23 编译器及标准库。以下命令在项目根目录执行。[构建文件](../../xmake.lua)通过 [TabNahida/repo-xmake](https://github.com/TabNahida/repo-xmake) 引入 PACE 1.4.1。PACEND 使用 Glaze 9.1.0 解析 TOML 和 JSON。
 
 ## 选择产物
+
+`integrated` 生成 `pacend`。`full` 与 `minimal` 生成 `paced`，xmake 的构建目标名仍为 `pacend`。集成发行包要求启用 Nginx 兼容模式和 LuaJIT。原生编译 LuaJIT 还需要 Make 和 C 编译器。
 
 | `--gateway_profile` | 配置入口 | 协议 |
 |---|---|---|
@@ -40,11 +42,11 @@ Linux release 默认关闭 PGO 和 LTO。Linux Clang 可分两次构建，分别
 
 ```sh
 scripts/check_gateway_standalone.sh minimal build-minimal
-scripts/check_gateway_bundle.sh "$(find build-minimal/build -type f -name pacend)" build/distributions \
+scripts/check_gateway_bundle.sh "$(find build-minimal/build -type f -name paced)" build/distributions \
     --crypto none --expect-features http1
 scripts/check_gateway_standalone.sh full build-full
-scripts/check_gateway_bundle.sh "$(find build-full/build -type f -name pacend)" build/distributions \
+scripts/check_gateway_bundle.sh "$(find build-full/build -type f -name paced)" build/distributions \
     --crypto openssl --tls --http2 --http3 --expect-features http1,tls,http2,http3,dns
 ```
 
-打包已有的独立版可用 `python3 scripts/package_gateway.py PATH_TO_PACEND`。`manifest.json` 列出运行库、最低 macOS 版本或 Linux 符号版本。[更多协议测试](../contributing/README.zh.md)
+打包任一发行版本可用 `python3 scripts/package_gateway.py PATH_TO_BINARY`。`manifest.json` 列出运行库、最低 macOS 版本或 Linux 符号版本。[更多协议测试](../contributing/README.zh.md)

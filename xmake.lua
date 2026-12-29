@@ -1,5 +1,5 @@
 set_project("pacend")
-local version = "0.2.0"
+local version = "0.2.0-alpha.1"
 set_version(version)
 set_xmakever("3.0.0")
 set_languages("cxx23")
@@ -62,10 +62,13 @@ add_requires("tab-repo@pace " .. pace_revision, {alias = "pace", configs = {
 }})
 add_requires("glaze v9.1.0")
 if integrated then
-    add_requires("pcre2", "zlib")
+    -- Keep release binaries independent of Homebrew and distro-specific PCRE2/LuaJIT.
+    add_requires("pcre2 10.50", {system = false, configs = {shared = false}})
+    add_requires("zlib")
 end
 if integrated and has_config("lua") then
-    add_requires("luajit")
+    includes("xmake/luajit.lua")
+    add_requires("pacend-luajit 2.1.20260109", {alias = "luajit", system = false})
 end
 
 local use_mimalloc = integrated and is_plat("linux") and is_mode("release") and has_config("mimalloc")
@@ -106,6 +109,7 @@ target("pacend")
         add_tests("gateway_" .. sample, {runargs = {"check", "-c", path.join(os.projectdir(), "gateway", sample .. ".toml")}})
     end
     if not integrated then
+        set_basename("paced")
         add_files("src/gateway/standalone.cpp")
         add_defines("PACEND_GATEWAY_ONLY")
     else

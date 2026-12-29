@@ -1,16 +1,18 @@
-<!-- source-hash: 944f0d762e7d -->
+<!-- source-hash: 1c6a01042e2e -->
 
 # PACEND 网关
 
 [English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
 
+`paced` 是独立网关程序。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
+
 解包后执行以下命令，访问 http://127.0.0.1:8080/ ，用 Ctrl+C 停机。要试用代理示例，先在本机 9001 和 9002 端口启动源站，将两条命令中的 `static.toml` 换成 `pace.toml`，再用 `curl -H 'Host: localhost' http://127.0.0.1:8080/api/` 访问。
 
 ```sh
-./pacend --version
-./pacend --features
-./pacend check -c static.toml
-./pacend run -c static.toml
+./paced --version
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
 在 PACEND 源码根目录执行 `xmake f -y -m release --gateway_profile=full` 和 `xmake build pacend` 即可构建。精简版选 `minimal`，只支持 HTTP/1。默认的 `integrated` 同时支持 nginx.conf。各版本共用 Glaze TOML 解析器，通过已安装的 PACE 库提供服务。独立版可用 `python3 scripts/package_gateway.py 可执行文件路径` 打包并生成 SHA-256 校验文件。
@@ -126,6 +128,8 @@ POSIX 明文 HTTP/1.1 直连代理的计时持续到下游写完或中断。日�
 
 `check` 检查配置、静态目录、证书和编译特性，不绑定端口，不探测上游。未知字段、重复站点和无效配置会导致非零退出。端口冲突在 `run` 时报告。在 POSIX 系统上启用 TLS 后，SIGHUP 只重载证书，失败时保留原证书。修改 TOML 后需重启。SIGTERM 或 Ctrl+C 触发优雅停止，默认等待在途请求最多 30 秒。
 
-[systemd 服务样例](pacend.service)使用 `/usr/local/bin/pacend` 和 `/etc/pacend/pace.toml`，启动前检查配置，用动态用户在非特权端口运行。将文件放在家目录之外并保证该账户可读。私钥可通过 `SupplementaryGroups=` 指定专用组并限制读取权限。`TimeoutStopSec` 应大于排空时长。仅在部署 TLS 时取消 `ExecReload` 的注释，此后 `systemctl reload pacend` 发送 SIGHUP，证书重载结果见服务日志。未编入 TLS 的程序收到此信号会退出。
+独立版使用 `paced.service`，对应 `/usr/local/bin/paced` 和 `/etc/paced/pace.toml`。相关日志目录与服务控制命令也使用 `paced`。
 
-运行 `python3 tests/gateway/pacend.py /path/to/pacend` 验证最小构建。启用 TLS 的构建需追加 `--tls`，使用链接 OpenSSL 的 Python。macOS 自带 LibreSSL 2.8.3 在本机未通过 PACE 的 TLS 1.2 EMS 和安全重协商检查。启用 HTTP/2 时追加 `--http2` 验证帧解析错误，启用 HTTP/3 时追加 `--http3`。安装 aioquic 1.10.0 后再加 `--aioquic` 可验证 QUIC 连接和 HTTP/3 协议错误。可追加 `--curl /path/to/curl`，使用支持相应协议的 curl 验证实际协商的 HTTP/2 以及选用的 HTTP/3。
+集成版 `pacend.service` 样例使用 `/usr/local/bin/pacend` 和 `/etc/pacend/pace.toml`，启动前检查配置，用动态用户在非特权端口运行。将文件放在家目录之外并保证该账户可读。私钥可通过 `SupplementaryGroups=` 指定专用组并限制读取权限。`TimeoutStopSec` 应大于排空时长。仅在部署 TLS 时取消 `ExecReload` 的注释，此后 `systemctl reload pacend` 发送 SIGHUP，证书重载结果见服务日志。未编入 TLS 的程序收到此信号会退出。
+
+运行 `python3 tests/gateway/pacend.py /path/to/paced` 验证最小构建。启用 TLS 的构建需追加 `--tls`，使用链接 OpenSSL 的 Python。macOS 自带 LibreSSL 2.8.3 在本机未通过 PACE 的 TLS 1.2 EMS 和安全重协商检查。启用 HTTP/2 时追加 `--http2` 验证帧解析错误，启用 HTTP/3 时追加 `--http3`。安装 aioquic 1.10.0 后再加 `--aioquic` 可验证 QUIC 连接和 HTTP/3 协议错误。可追加 `--curl /path/to/curl`，使用支持相应协议的 curl 验证实际协商的 HTTP/2 以及选用的 HTTP/3。

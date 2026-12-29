@@ -1,4 +1,4 @@
-<!-- source-hash: 014ff97c7af7 -->
+<!-- source-hash: 53a8ad01563f -->
 
 # 静态站点、代理和指标
 
@@ -28,9 +28,11 @@ strip_prefix = true
 upstreams = ["http://127.0.0.1:9001"]
 ```
 
+独立版使用 `./paced`。集成版把命令中的 `./paced` 换成 `./pacend`。
+
 ```sh
-./pacend check -c example.toml
-./pacend run -c example.toml
+./paced check -c example.toml
+./paced run -c example.toml
 ```
 
 在另一个终端验证服务。

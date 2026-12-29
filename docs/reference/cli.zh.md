@@ -1,4 +1,4 @@
-<!-- source-hash: 983411b3243b -->
+<!-- source-hash: 01f22575900c -->
 
 # 命令行与路径解析
 
@@ -36,6 +36,8 @@ pacend -p "$PWD/conf" -c nginx.conf
 [部署路径与回滚](../migration/nginx.zh.md) · [信号语义](../guides/operations.zh.md)
 
 ## TOML 命令
+
+TOML 独立版的程序名是 `paced`。解压后将本节命令中的 `pacend` 换成 `./paced`，并去掉示例路径里的 `gateway/`。
 
 ```sh
 pacend --version

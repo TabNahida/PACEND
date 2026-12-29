@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Adapted from PACE v1.4.1 (MIT, see gateway/licenses/pace.txt).
-"""Stage and test an already-built pacend binary, then write a reproducible tar.gz and SHA-256 sidecar."""
+"""Validate pacend or paced and write a reproducible tar.gz and SHA-256 sidecar."""
 
 import argparse
 import gzip
@@ -19,10 +19,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "gateway"
 FULL = {"http1", "tls", "http2", "http3", "dns"}
+CONFIGS = ("nginx.conf", "openresty.conf", "echo.lua", "html/index.html")
 
 
 def xmake_version(key="version"):
-    return re.search(r'^local ' + key + r' = "([0-9.]+)"$', (ROOT / "xmake.lua").read_text(), re.M)[1]
+    pattern = r'^local ' + re.escape(key) + r' = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"$'
+    return re.search(pattern, (ROOT / "xmake.lua").read_text(), re.M)[1]
 
 
 def output(*command, cwd=None):
@@ -34,14 +36,20 @@ def inspect(staged):
     info = json.loads(output(staged, "--features"))
     version = xmake_version()
     if (info.get("version") != version or info.get("pace_version") != xmake_version("pace_revision")
-            or info.get("gateway_only") is not True):
-        raise ValueError("build this checkout with --gateway_profile=minimal or full")
+            or type(info.get("gateway_only")) is not bool):
+        raise ValueError("unexpected PACEND or PACE version or missing gateway_only flag")
     expected = {"none": {"http1"}, "openssl": FULL}.get(info.get("crypto"))
     features = info["features"]
     if set(features) != expected or len(features) != len(expected):
         raise ValueError("unexpected pacend gateway features or provider")
-    if output(staged, "--version").strip() != f"pacend {version} crypto={info['crypto']}":
-        raise ValueError("inconsistent pacend version")
+    program = "paced" if info["gateway_only"] else "pacend"
+    if not info["gateway_only"]:
+        if expected != FULL or output(staged, "-v").strip() != f"pacend/{version} PACE/{info['pace_version']} LuaJIT":
+            raise ValueError("integrated distributions require the full protocol set and LuaJIT")
+        output(staged, "--nginx", "-t", "-p", ROOT / "conf", "-c", "nginx.conf")
+        output(staged, "-t", "-c", ROOT / "conf/openresty.conf")
+    if output(staged, "--version").strip() != f"{program} {version} crypto={info['crypto']}":
+        raise ValueError("inconsistent program name or version")
     for config in ("pace.toml", "static.toml"):
         if output(staged, "check", "-c", config, cwd=staged.parent).strip() != "configuration OK":
             raise ValueError(f"configuration check failed for {config}")
@@ -84,11 +92,15 @@ def dependencies(binary):
     return {"os": "linux", "arch": name, "libraries": sorted(paths), "required_symbol_versions": versions}
 
 
-def notice_files(info, extra, libraries=()):
+def notice_files(info, extra, libraries=(), system=None):
     names = ["pace", "glaze"]
     if info["crypto"] == "openssl":
         names.extend(["bearssl", "blake3", "openssl"])
-    if any(Path(library).name.startswith("libz.") for library in libraries):
+    if info.get("gateway_only") is False:
+        names.extend(["pcre2", "luajit", "zlib"])
+        if system == "linux":
+            names.append("mimalloc")
+    elif any(Path(library).name.startswith("libz.") for library in libraries):
         names.append("zlib")
     notices = {name + ".txt": APP / "licenses" / (name + ".txt") for name in names}
     for item in extra:
@@ -98,18 +110,25 @@ def notice_files(info, extra, libraries=()):
     return {"licenses/" + name: path.read_bytes() for name, path in notices.items()}
 
 
-def write_tar(destination, folder, files):
+def write_tar(destination, folder, files, program):
     # Reproducible for identical inputs. Do not publish file mtimes, uid or the build user's name.
     with destination.open("wb") as out, gzip.GzipFile(filename="", mode="wb", fileobj=out, mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w") as archive:
             for name, data in sorted(files.items()):
                 entry = tarfile.TarInfo(f"{folder}/{name}")
-                entry.mode = 0o755 if name == "pacend" else 0o644
+                entry.mode = 0o755 if name == program else 0o644
                 entry.size = len(data)
                 archive.addfile(entry, io.BytesIO(data))
+            if program == "pacend":
+                for name in ("nginx", "openresty"):
+                    entry = tarfile.TarInfo(f"{folder}/{name}")
+                    entry.type = tarfile.SYMTYPE
+                    entry.linkname = program
+                    entry.mode = 0o777
+                    archive.addfile(entry)
 
 
-def package(binary, directory, extra=()):
+def package(binary, directory, extra=(), expected_profile=None):
     directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as work:
@@ -126,15 +145,28 @@ def package(binary, directory, extra=()):
         staged.chmod(0o755)
         info = inspect(staged)
         target = dependencies(staged)
-        files["pacend.service"] = (APP / "pacend.service").read_bytes()
-        files.update(notice_files(info, extra, target["libraries"]))
-        manifest = {"build": info, "target": target,
+        if info["gateway_only"]:
+            program = "paced"
+            profile = "minimal" if info["crypto"] == "none" else "full"
+            files[program] = files.pop("pacend")
+        else:
+            program, profile = "pacend", "integrated"
+            for name in CONFIGS:
+                files["conf/" + name] = (ROOT / "conf" / name).read_bytes()
+        if expected_profile and profile != expected_profile:
+            raise ValueError(f"expected {expected_profile}, got {profile}")
+        unit = program + ".service"
+        files[unit] = (APP / unit).read_bytes()
+        files.update(notice_files(info, extra, target["libraries"], target["os"]))
+        manifest = {"build": info, "target": target, "program": program, "profile": profile,
                     "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
+        if program == "pacend":
+            manifest["sha256"].update({name: manifest["sha256"][program] for name in ("nginx", "openresty")})
         files["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
         # A descriptive name keeps separate builds on the same machine distinct.
-        base = "-".join(["pacend", info["version"], target["os"], target["arch"], info["crypto"], *info["features"]])
+        base = "-".join([program, info["version"], target["os"], target["arch"], profile])
         archive = stage / (base + ".tar.gz")
-        write_tar(archive, base, files)
+        write_tar(archive, base, files, program)
         checksum = stage / (archive.name + ".sha256")
         checksum.write_text(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n", encoding="ascii")
         archive.replace(directory / archive.name)
@@ -144,9 +176,10 @@ def package(binary, directory, extra=()):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="Path to the locally built executable")
+    parser.add_argument("binary", type=Path, help="Path to the locally built pacend or paced executable")
+    parser.add_argument("--profile", choices=("minimal", "full", "integrated"))
     parser.add_argument("--output", type=Path, default=ROOT / "build/distributions")
     parser.add_argument("--notice", type=Path, action="append", default=[],
                         help="Include a notice for another linked dependency")
     arguments = parser.parse_args()
-    print(package(arguments.binary, arguments.output, arguments.notice))
+    print(package(arguments.binary, arguments.output, arguments.notice, arguments.profile))

@@ -1,4 +1,4 @@
-name: PACEND gateway archives
+name: PACEND and PACED archives
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
-        profile: [minimal, full]
+        profile: [minimal, full, integrated]
     steps:
       - uses: actions/checkout@v4
       - uses: xmake-io/github-action-setup-xmake@v1
@@ -32,14 +32,26 @@ jobs:
           echo 'CC=gcc-14' >> "$GITHUB_ENV"
           echo 'CXX=g++-14' >> "$GITHUB_ENV"
       - name: Build against installed PACE and check packaging
+        shell: bash
         run: |
           python -B tests/test_gateway_package.py
-          scripts/check_gateway_standalone.sh "${{ matrix.profile }}" "$RUNNER_TEMP/gateway"
+          if [[ "${{ matrix.profile }}" == integrated ]]; then
+            xmake f -y -m release --gateway_profile=integrated --nginx_compat=y --lua=y
+            xmake build -j4 -y
+            xmake test
+            binary=$(find "$GITHUB_WORKSPACE/build" -type f -name pacend)
+            python -B scripts/check_docs.py --binary "$binary"
+          else
+            scripts/check_gateway_standalone.sh "${{ matrix.profile }}" "$RUNNER_TEMP/gateway"
+            binary=$(find "$RUNNER_TEMP/gateway/build" -type f -name paced)
+          fi
+          test -x "$binary"
+          echo "PACEND_BINARY=$binary" >> "$GITHUB_ENV"
       - name: Verify and run extracted archive
         shell: bash
         run: |
           tests=(--crypto none --expect-features http1)
-          if [[ "${{ matrix.profile }}" == full ]]; then
+          if [[ "${{ matrix.profile }}" != minimal ]]; then
             python -m pip install aioquic==1.10.0
             tests=(--tls --http2 --http3 --crypto openssl --aioquic --expect-features http1,tls,http2,http3,dns)
             if [[ "$RUNNER_OS" == macOS ]]; then
@@ -58,26 +70,15 @@ jobs:
               tests+=(--curl "$curl_bin")
             fi
           fi
-          binary=$(find "$RUNNER_TEMP/gateway/build" -type f -name pacend)
-          scripts/check_gateway_bundle.sh "$binary" dist "${tests[@]}" -v
+          scripts/check_gateway_bundle.sh "$PACEND_BINARY" dist --profile "${{ matrix.profile }}" "${tests[@]}" -v
       - name: Verify DynamicUser, upstream reuse and drain
         if: runner.os == 'Linux'
         run: |
           mkdir "$RUNNER_TEMP/extracted"
           tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/extracted"
-          sudo /usr/bin/python3 -B tests/gateway/pacend_systemd.py "$RUNNER_TEMP"/extracted/pacend-*
-      - name: Check integrated nginx and TOML entry points
-        if: matrix.os == 'ubuntu-24.04' && matrix.profile == 'full'
-        run: |
-          xmake f -y -m release --nginx_compat=y
-          xmake build -j4 -y
-          xmake test
-          binary=$(find build/linux -type f -name pacend)
-          python -B tests/compat.py "$binary"
-          python -B scripts/check_docs.py --binary "$binary"
-          python -B tests/gateway/pacend.py "$binary" --tls --http2 --http3 --aioquic --crypto openssl
+          sudo /usr/bin/python3 -B tests/gateway/pacend_systemd.py "$RUNNER_TEMP"/extracted/pace*d-*
       - uses: actions/upload-artifact@v4
         with:
-          name: pacend-${{ matrix.os }}-${{ matrix.profile }}
+          name: ${{ matrix.profile == 'integrated' && 'pacend' || 'paced' }}-${{ matrix.os }}-${{ matrix.profile }}
           path: dist/
           if-no-files-found: error

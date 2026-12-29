@@ -4,6 +4,8 @@
 
 Keep the TOML and resource tree from [PACE v1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced). Both standalone profiles accept TOML. Integrated builds also accept `pacend -t -c nginx.conf` and `pacend -c nginx.conf`.
 
+To keep the `paced` command, choose `full` or `minimal`. Validate the existing configuration with `./paced check -c FILE` in a new directory. Check the path `/etc/paced/pace.toml` in `paced.service` and stop the old service before switching. The table and steps below describe a migration to the integrated `pacend`.
+
 | Old deployment | New deployment |
 |---|---|
 | `paced check -c FILE` | `pacend check -c FILE` |
@@ -35,7 +37,7 @@ Names, defaults, scopes and units are preserved. Unknown keys fail validation. P
 
 1. Verify the archive checksum and the runtime dependencies in `manifest.json`. Check `./pacend --features` and try [static.toml](static.toml) and [pace.toml](pace.toml) separately on loopback.
 2. Keep the old service intact. Copy the tree to `/etc/pacend`, retaining relative paths and permissions for files, certificates and CA roots. Check absolute paths and key groups. Run `./pacend check -c /etc/pacend/pace.toml`. It does not bind, open logs or connect to origins.
-3. Install the program and [service unit](pacend.service). Review DynamicUser, LogsDirectory and TimeoutStopSec. Run `systemctl daemon-reload`, `systemctl stop paced` and `systemctl start pacend` in order. Check responses, logs and metrics before changing boot enablement.
+3. Install the program and `pacend.service` unit. Review DynamicUser, LogsDirectory and TimeoutStopSec. Run `systemctl daemon-reload`, `systemctl stop paced` and `systemctl start pacend` in order. Check responses, logs and metrics before changing boot enablement.
 4. Restart for TOML changes. Use SIGHUP only for TLS certificate reloads. SIGINT and SIGTERM drain requests. To roll back, stop pacend and start paced with the original files.
 
 ## Acceptance tests

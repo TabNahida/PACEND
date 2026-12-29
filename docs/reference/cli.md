@@ -35,6 +35,8 @@ Build with `--nginx_compat=y` and invoke the binary as `nginx`, `openresty` or `
 
 ## TOML commands
 
+The standalone gateway executable is `paced`. Inside its extracted directory, replace `pacend` with `./paced` in this section and omit `gateway/` from sample paths.
+
 ```sh
 pacend --version
 pacend --features
