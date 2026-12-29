@@ -1,14 +1,11 @@
+#include "allocator.hpp"
+#include "gateway/cli.hpp"
 #include "server.hpp"
 #ifdef PACEND_COMPAT
 #include "compat.hpp"
 #endif
 
 #include <pace/version.hpp>
-
-#ifdef PACEND_MIMALLOC
-#include <mimalloc.h>
-#include <sys/prctl.h>
-#endif
 
 #include <iostream>
 #include <stdexcept>
@@ -17,7 +14,8 @@ namespace
 {
 void usage()
 {
-    std::cout << "Usage: pacend [-tq] [-p prefix] [-c nginx.conf]\n"
+    std::cout << "Usage: pacend (check|run) -c FILE.toml | --features | --version\n"
+                 "Usage: pacend [-tq] [-p prefix] [-c nginx.conf]\n"
                  "  -t  Validate configuration, files, TLS identities and Lua without binding\n"
                  "  -q  Suppress informational messages\n"
                  "  -p  Resolve relative paths under prefix (default: configuration directory)\n"
@@ -30,18 +28,7 @@ int main(int argc, char** argv)
 {
     try
     {
-#ifdef PACEND_MIMALLOC
-        // Keep sparse per-worker arenas on base pages. mimalloc has already
-        // initialized by main, so apply its Linux process policy here too.
-        mi_option_set_default(mi_option_allow_thp, 0);
-        mi_option_set_default(mi_option_purge_delay, 25);
-#ifdef PR_SET_THP_DISABLE
-        if (!mi_option_is_enabled(mi_option_allow_thp))
-        {
-            (void)::prctl(PR_SET_THP_DISABLE, 1L, 0L, 0L, 0L);
-        }
-#endif
-#endif
+        pacend::configure_allocator();
 #ifdef PACEND_COMPAT
         const auto name = std::filesystem::path(argv[0]).filename();
         if (name == "nginx" || name == "openresty")
@@ -53,6 +40,11 @@ int main(int argc, char** argv)
             return pacend::nginx_main(argc - 1, argv + 1);
         }
 #endif
+        const std::string_view action = argc > 1 ? argv[1] : "";
+        if (action == "check" || action == "run" || action == "--features" || action == "--version")
+        {
+            return pacend::gateway_main(argc, argv);
+        }
         bool check = false, quiet = false;
         std::filesystem::path config = "conf/nginx.conf", prefix;
         for (int i = 1; i < argc; ++i)
@@ -63,7 +55,7 @@ int main(int argc, char** argv)
                 usage();
                 return 0;
             }
-            if (arg == "-v" || arg == "-V" || arg == "--version")
+            if (arg == "-v" || arg == "-V")
             {
                 std::cout << "pacend/" PACEND_VERSION " PACE/" << pace::version().string
 #ifdef PACEND_LUA

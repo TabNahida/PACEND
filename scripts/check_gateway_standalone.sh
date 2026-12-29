@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build from a clean source subset against the published library and public headers.
+set -eu
+case "${1:-}" in minimal|full) ;; *) echo "usage: $0 minimal|full NEW_DIRECTORY" >&2; exit 2;; esac
+out=${2:?pass a new directory}
+mkdir "$out"
+mkdir "$out/src"
+cp xmake.lua "$out/"
+cp -R src/gateway "$out/src/"
+cp -R gateway "$out/"
+cd "$out"
+xmake f -y -m release --gateway_profile="$1"
+xmake build -y -j "${JOBS:-4}" pacend
+xmake test

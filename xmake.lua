@@ -6,6 +6,8 @@ set_languages("cxx23")
 set_warnings("allextra")
 add_rules("mode.debug", "mode.release", "mode.releasedbg")
 
+option("gateway_profile", {default = "integrated", values = {"integrated", "minimal", "full"},
+    showmenu = true, description = "Integrated server or standalone TOML gateway (minimal HTTP/1 or full)"})
 option("lua", {default = true, showmenu = true, description = "Enable OpenResty-style LuaJIT handlers"})
 option("mimalloc", {default = true, showmenu = true, description = "Use mimalloc in Linux release builds"})
 option("pgo_generate", {default = "", showmenu = true, description = "Instrument PACEND and PACE for LLVM PGO (output directory)"})
@@ -48,18 +50,25 @@ if trim_sections then
     pace_flags = "-ffunction-sections -fdata-sections" .. (profile and (" " .. profile) or "")
 end
 
--- Only the PACE libraries. The unrelated paced executable and its TOML parser stay disabled.
-add_requires("tab-repo@pace 1.3.10", {alias = "pace", configs = {
-    cxxstandard = "cxx23", dns = true, tls = true, http2 = true, http3 = true,
+-- The gateway consumes installed PACE libraries. TOML stays in PACEND.
+local gateway = get_config("gateway_profile") or "integrated"
+local integrated = gateway == "integrated"
+local full = gateway ~= "minimal"
+local pace_revision = "1.4.1"
+add_requires("tab-repo@pace " .. pace_revision, {alias = "pace", configs = {
+    cxxstandard = "cxx23", dns = full, tls = full, http2 = full, http3 = full,
     http_client = false, webtransport = false, websocket = false,
     lto = lto or nil, cxxflags = pace_flags, ldflags = profile,
 }})
-add_requires("glaze v9.1.0", "pcre2", "zlib")
-if has_config("lua") then
+add_requires("glaze v9.1.0")
+if integrated then
+    add_requires("pcre2", "zlib")
+end
+if integrated and has_config("lua") then
     add_requires("luajit")
 end
 
-local use_mimalloc = is_plat("linux") and is_mode("release") and has_config("mimalloc")
+local use_mimalloc = integrated and is_plat("linux") and is_mode("release") and has_config("mimalloc")
 if use_mimalloc then
     add_requires("mimalloc v3.7.2", {system = false, configs = {override = true, shared = false}})
 end
@@ -89,24 +98,36 @@ end
 
 target("pacend")
     set_kind("binary")
-    add_files("src/*.cpp")
-    add_packages("pace", "glaze", "pcre2", "zlib")
+    add_files("src/gateway/cli.cpp", "src/gateway/observe.cpp")
+    add_packages("pace", "glaze")
     configure_server()
     add_defines('PACEND_VERSION="' .. version .. '"')
-    if not has_config("nginx_compat") then
-        remove_files("src/compat.cpp", "src/master.cpp", "src/access_log.cpp")
+    for _, sample in ipairs({"pace", "static"}) do
+        add_tests("gateway_" .. sample, {runargs = {"check", "-c", path.join(os.projectdir(), "gateway", sample .. ".toml")}})
     end
-    if has_config("lua") then
-        add_defines("PACEND_LUA")
-        add_packages("luajit")
+    if not integrated then
+        add_files("src/gateway/standalone.cpp")
+        add_defines("PACEND_GATEWAY_ONLY")
     else
-        remove_files("src/lua_*.cpp")
-    end
-    add_tests("config", {runargs = {"-t", "-c", path.join(os.projectdir(), "conf/nginx.conf")}})
-    if has_config("lua") then
-        add_tests("openresty", {runargs = {"-t", "-c", path.join(os.projectdir(), "conf/openresty.conf")}})
+        add_files("src/*.cpp")
+        add_packages("pcre2", "zlib")
+        if not has_config("nginx_compat") then
+            remove_files("src/compat.cpp", "src/master.cpp", "src/access_log.cpp")
+        end
+        if has_config("lua") then
+            add_defines("PACEND_LUA")
+            add_packages("luajit")
+        else
+            remove_files("src/lua_*.cpp")
+        end
+        add_tests("config", {runargs = {"-t", "-c", path.join(os.projectdir(), "conf/nginx.conf")}})
+        if has_config("lua") then
+            add_tests("openresty", {runargs = {"-t", "-c", path.join(os.projectdir(), "conf/openresty.conf")}})
+        end
     end
 target_end()
+
+if not integrated then return end
 
 -- Optional control for measuring the cost of PACEND routing over PACE itself.
 target("pace_proxy")
@@ -125,6 +146,6 @@ target("syntax_tests")
     add_tests("default")
 target_end()
 
-if has_config("nginx_compat") then
+if integrated and has_config("nginx_compat") then
     includes("xmake/compat.lua")
 end
