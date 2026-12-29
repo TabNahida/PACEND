@@ -7,7 +7,8 @@ set_warnings("allextra")
 add_rules("mode.debug", "mode.release", "mode.releasedbg")
 
 local default_profile = is_plat("windows") and "full" or "integrated"
-option("gateway_profile", {default = default_profile, values = {"integrated", "minimal", "full"},
+local profiles = is_plat("windows") and {"minimal", "full"} or {"integrated", "minimal", "full"}
+option("gateway_profile", {default = default_profile, values = profiles,
     showmenu = true, description = "Integrated server or standalone TOML gateway (minimal HTTP/1 or full)"})
 option("lua", {default = true, showmenu = true, description = "Enable OpenResty-style LuaJIT handlers"})
 option("mimalloc", {default = true, showmenu = true, description = "Use mimalloc in Linux release builds"})
@@ -56,7 +57,6 @@ local gateway = get_config("gateway_profile") or default_profile
 local integrated = gateway == "integrated"
 local full = gateway ~= "minimal"
 if is_plat("windows") then
-    assert(not integrated, "Native Windows supports --gateway_profile=full or --gateway_profile=minimal")
     set_encodings("utf-8")
     set_runtimes(is_mode("debug") and "MTd" or "MT")
 end
