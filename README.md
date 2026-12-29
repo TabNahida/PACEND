@@ -6,7 +6,9 @@
 
 ## Download the prerelease
 
-Choose your OS and architecture on [v0.2.0-alpha.1](https://github.com/TabNahida/PACEND/releases/tag/v0.2.0-alpha.1). Linux and macOS each have `x86_64` and `arm64` packages. Download the matching `.tar.gz` and `.tar.gz.sha256` files. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
+Choose your OS and architecture on [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha). Linux and macOS each have `x86_64` and `arm64` packages. Download the matching `.tar.gz` and `.tar.gz.sha256` files. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
+
+Linux binaries target glibc 2.28 or later. On macOS the deployment targets are 12.0 for integrated and full, and 11.0 for minimal. See [runtime and build requirements](docs/reference/build.md).
 
 | Archive | Binary | Use |
 |---|---|---|

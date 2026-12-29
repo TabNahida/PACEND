@@ -12,7 +12,7 @@ xmake build -y pacend
 xmake run pacend -v
 ```
 
-Expect `pacend/0.2.0-alpha.1` and `PACE/1.4.1`. With the default Lua build you will also see `LuaJIT`. An old package recipe can cause a missing version error. [Refresh the package repository](../reference/build.md) before changing the requested version.
+Expect `pacend/0.1.0-alpha` and `PACE/1.4.1`. With the default Lua build you will also see `LuaJIT`. An old package recipe can cause a missing version error. [Refresh the package repository](../reference/build.md) before changing the requested version.
 
 ## Validate before listening
 

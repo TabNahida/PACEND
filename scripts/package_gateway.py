@@ -20,6 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "gateway"
 FULL = {"http1", "tls", "http2", "http3", "dns"}
 CONFIGS = ("nginx.conf", "openresty.conf", "echo.lua", "html/index.html")
+PROFILES = ("minimal", "full", "integrated")
+LINUX_LIMITS = {"GLIBC": "2.28", "GLIBCXX": "3.4.25", "CXXABI": "1.3.11"}
+
+
+def version_tuple(version):
+    return tuple(map(int, version.split(".")))
 
 
 def xmake_version(key="version"):
@@ -88,8 +94,25 @@ def dependencies(binary):
     for library in ("GLIBC", "GLIBCXX", "CXXABI"):
         labels = re.findall(r"\bName: " + library + r"_([0-9]+(?:\.[0-9]+)+)", meta)
         if labels:
-            versions[library] = max(labels, key=lambda s: tuple(map(int, s.split("."))))
+            versions[library] = max(labels, key=version_tuple)
     return {"os": "linux", "arch": name, "libraries": sorted(paths), "required_symbol_versions": versions}
+
+
+def check_runtime(target, profile):
+    """Enforce published baselines on release builds, not ordinary developer builds."""
+    if target["os"] == "macos":
+        # PACE uses SecTrustCopyCertificateChain directly in the TLS profiles.
+        expected = "11.0" if profile == "minimal" else "12.0"
+        if version_tuple(target["min_macos"]) != version_tuple(expected):
+            raise ValueError(f"expected macOS {expected} deployment target, got {target['min_macos']}")
+        return
+    symbols = target["required_symbol_versions"]
+    if "GLIBC" not in symbols:
+        raise ValueError("missing glibc version information")
+    for library, actual in symbols.items():
+        limit = LINUX_LIMITS[library]
+        if version_tuple(actual) > version_tuple(limit):
+            raise ValueError(f"requires {library}_{actual}, release limit is {library}_{limit}")
 
 
 def notice_files(info, extra, libraries=(), system=None):
@@ -177,9 +200,16 @@ def package(binary, directory, extra=(), expected_profile=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="Path to the locally built pacend or paced executable")
-    parser.add_argument("--profile", choices=("minimal", "full", "integrated"))
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--profile", choices=PROFILES)
+    action.add_argument("--check-runtime", choices=PROFILES, help="check release ABI limits without packaging")
     parser.add_argument("--output", type=Path, default=ROOT / "build/distributions")
     parser.add_argument("--notice", type=Path, action="append", default=[],
                         help="Include a notice for another linked dependency")
     arguments = parser.parse_args()
-    print(package(arguments.binary, arguments.output, arguments.notice, arguments.profile))
+    if arguments.check_runtime:
+        target = dependencies(arguments.binary)
+        print(json.dumps(target, sort_keys=True))
+        check_runtime(target, arguments.check_runtime)
+    else:
+        print(package(arguments.binary, arguments.output, arguments.notice, arguments.profile))

@@ -19,33 +19,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: xmake-io/github-action-setup-xmake@v1
+        if: runner.os == 'macOS'
         with:
           xmake-version: '3.1.2'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Prepare Linux C++23 toolchain
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y g++-14
-          echo 'CC=gcc-14' >> "$GITHUB_ENV"
-          echo 'CXX=g++-14' >> "$GITHUB_ENV"
-      - name: Build against installed PACE and check packaging
+      - name: Build with the release deployment target
         shell: bash
         run: |
           python -B tests/test_gateway_package.py
+          scripts/build_release.sh "${{ matrix.profile }}" "$RUNNER_TEMP/bin"
           if [[ "${{ matrix.profile }}" == integrated ]]; then
-            xmake f -y -m release --gateway_profile=integrated --nginx_compat=y --lua=y
-            xmake build -j4 -y
-            xmake test
-            binary=$(find "$GITHUB_WORKSPACE/build" -type f -name pacend)
+            binary="$RUNNER_TEMP/bin/pacend"
             python -B scripts/check_docs.py --binary "$binary"
           else
-            scripts/check_gateway_standalone.sh "${{ matrix.profile }}" "$RUNNER_TEMP/gateway"
-            binary=$(find "$RUNNER_TEMP/gateway/build" -type f -name paced)
+            binary="$RUNNER_TEMP/bin/paced"
           fi
           test -x "$binary"
+          python -B scripts/package_gateway.py "$binary" --check-runtime "${{ matrix.profile }}"
           echo "PACEND_BINARY=$binary" >> "$GITHUB_ENV"
       - name: Verify and run extracted archive
         shell: bash

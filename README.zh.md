@@ -1,4 +1,4 @@
-<!-- source-hash: f193f61215cf -->
+<!-- source-hash: b09422afc204 -->
 
 <p align="center"><img src="docs/assets/pacend.svg" width="100%" alt="PACEND · HTTP/1.1 · HTTP/2 · HTTP/3"></p>
 
@@ -8,7 +8,9 @@
 
 ## 下载预发布版
 
-在 [v0.2.0-alpha.1](https://github.com/TabNahida/PACEND/releases/tag/v0.2.0-alpha.1) 中选择系统和架构。Linux 和 macOS 均提供 `x86_64` 与 `arm64`。下载同名的 `.tar.gz` 和 `.tar.gz.sha256`，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
+在 [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) 中选择系统和架构。Linux 和 macOS 均提供 `x86_64` 与 `arm64`。下载同名的 `.tar.gz` 和 `.tar.gz.sha256`，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
+
+预编译包面向 glibc 2.28 及以上的 Linux。macOS 上，集成版与完整版的部署目标为 12.0，精简版为 11.0。详见[运行库与构建要求](docs/reference/build.zh.md)。
 
 | 压缩包 | 程序 | 用途 |
 |---|---|---|

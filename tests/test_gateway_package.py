@@ -132,6 +132,25 @@ class GatewayPackage(unittest.TestCase):
         with self.assertRaises(ValueError):
             bundle.notice_files(self.base, [bundle.APP / "licenses/glaze.txt"])
 
+    def test_linux_release_symbol_ceilings(self):
+        def check(**versions):
+            bundle.check_runtime({"os": "linux", "required_symbol_versions": versions}, "integrated")
+
+        check(GLIBC="2.28", GLIBCXX="3.4.25", CXXABI="1.3.11")
+        check(GLIBC="2.9")
+        for bad in ({}, {"GLIBC": "2.38"}, {"GLIBC": "2.28", "GLIBCXX": "3.4.31"},
+                    {"GLIBC": "2.28", "CXXABI": "1.3.15"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check(**bad)
+
+    def test_macos_release_deployment_target(self):
+        for profile, minimum in (("minimal", "11.0"), ("full", "12.0"), ("integrated", "12.0")):
+            bundle.check_runtime({"os": "macos", "min_macos": minimum}, profile)
+            with self.assertRaises(ValueError):
+                bundle.check_runtime({"os": "macos", "min_macos": "15.5"}, profile)
+        with self.assertRaises(ValueError):
+            bundle.check_runtime({"os": "macos", "min_macos": "11.0"}, "integrated")
+
 
 if __name__ == "__main__":
     unittest.main()

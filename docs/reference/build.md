@@ -34,6 +34,20 @@ With mimalloc, PACEND disables transparent huge pages for this process and sets 
 
 Linux release normally leaves PGO and LTO off. Linux Clang supports `--pgo_generate=DIR` and `--pgo_use=FILE.profdata` in separate builds. Both enable ThinLTO. macOS release enables LTO by default. [Profiling procedure](../../benchmarks/speed.md)
 
+## Prebuilt runtime requirements
+
+Both Linux architectures build with GCC Toolset 14 in a pinned manylinux 2.28 environment. The release checks cap imported symbol versions at `GLIBC_2.28` for glibc and `GLIBCXX_3.4.25` and `CXXABI_1.3.11` for libstdc++. Check the actual symbol versions and shared libraries in the archive's `manifest.json` before deployment. These packages require glibc and will not run directly on a musl-only installation.
+
+The macOS deployment target is 12.0 for `integrated` and `full` because PACE calls `SecTrustCopyCertificateChain` during certificate validation. The `minimal` gateway omits TLS and targets 11.0. Deployment targets describe the build's API baseline. Testing on newer machines does not cover every earlier OS release.
+
+Reproduce the integrated build on the target architecture with Docker on Linux or Xcode and xmake on macOS. The release script isolates the build to avoid reusing libraries compiled for newer systems. Regular development builds follow local toolchain defaults and may have different requirements.
+
+```sh
+scripts/build_release.sh integrated build/release-bin
+python3 scripts/package_gateway.py build/release-bin/pacend --check-runtime integrated
+python3 scripts/package_gateway.py build/release-bin/pacend --profile integrated
+```
+
 ## Standalone archives
 
 Use a new directory for each profile. These scripts build against installed PACE, create the archive, check the SHA-256 sidecar and run the extracted server.

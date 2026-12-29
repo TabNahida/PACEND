@@ -1,4 +1,4 @@
-<!-- source-hash: 4c51a6f7e8af -->
+<!-- source-hash: d11e78d2bbae -->
 
 # 构建选项与依赖
 
@@ -35,6 +35,20 @@ xmake run pacend --features
 启用 mimalloc 时，PACEND 默认对本进程禁用透明大页，将回收延迟设为 25 ms。该值不能保证空闲内存何时归还系统。需要对照分配器默认行为时，在启动前设置 `MIMALLOC_ALLOW_THP=2 MIMALLOC_PURGE_DELAY=1000`。[实测数据](../../benchmarks/allocator.md)
 
 Linux release 默认关闭 PGO 和 LTO。Linux Clang 可分两次构建，分别使用 `--pgo_generate=DIR` 和 `--pgo_use=FILE.profdata`，两个阶段都会启用 ThinLTO。macOS release 默认启用 LTO。[采样步骤](../../benchmarks/speed.md)
+
+## 预编译包的运行要求
+
+Linux 的两个架构都在固定的 manylinux 2.28 环境中使用 GCC Toolset 14 构建。发行检查限制二进制需要的符号版本，glibc 最高为 `GLIBC_2.28`，libstdc++ 最高为 `GLIBCXX_3.4.25` 和 `CXXABI_1.3.11`。部署前检查包内 `manifest.json` 的动态库清单和实际符号需求。仅安装 musl 的系统不能直接运行这些包。
+
+macOS 的 `integrated` 与 `full` 以 12.0 为最低部署目标，PACE 校验证书链时调用系统的 `SecTrustCopyCertificateChain`。`minimal` 不启用 TLS，目标为 11.0。部署目标表示构建时使用的系统接口范围，并不代表在每个旧系统上都运行过测试。
+
+在目标架构的 Linux 或 macOS 上执行下列命令可复现集成版构建。Linux 需要 Docker，macOS 需要 Xcode 和 xmake。脚本会隔离构建目录，避免复用按更新系统编译的库。普通本地构建沿用开发环境设置，运行库要求可能不同。
+
+```sh
+scripts/build_release.sh integrated build/release-bin
+python3 scripts/package_gateway.py build/release-bin/pacend --check-runtime integrated
+python3 scripts/package_gateway.py build/release-bin/pacend --profile integrated
+```
 
 ## 独立网关归档
 
