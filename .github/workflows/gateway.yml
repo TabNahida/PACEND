@@ -43,8 +43,19 @@ jobs:
             python -m pip install aioquic==1.10.0
             tests=(--tls --http2 --http3 --crypto openssl --aioquic --expect-features http1,tls,http2,http3,dns)
             if [[ "$RUNNER_OS" == macOS ]]; then
-              brew install curl
-              tests+=(--curl "$(brew --prefix curl)/bin/curl")
+              # Upgrading the runner's curl can rebuild its dependencies from source on Intel.
+              curl_bin="$(brew --prefix)/opt/curl/bin/curl"
+              if [[ ! -x "$curl_bin" ]]; then
+                brew install --force-bottle curl
+              fi
+              "$curl_bin" --version
+              for feature in HTTP2 HTTP3; do
+                "$curl_bin" --version | grep -qw "$feature" || {
+                  echo "::error::Homebrew curl lacks $feature"
+                  exit 1
+                }
+              done
+              tests+=(--curl "$curl_bin")
             fi
           fi
           binary=$(find "$RUNNER_TEMP/gateway/build" -type f -name pacend)
