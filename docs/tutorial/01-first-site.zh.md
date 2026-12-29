@@ -1,4 +1,4 @@
-<!-- source-hash: f1a1d9fb1c29 -->
+<!-- source-hash: 6a726217b6ea -->
 
 # 01 · 启动本地站点
 
@@ -14,7 +14,7 @@ xmake build -y pacend
 xmake run pacend -v
 ```
 
-应看到 `pacend/0.1.0-alpha` 和 `PACE/1.4.1`，默认构建还会显示 `LuaJIT`。如果报依赖版本不存在，先[更新包仓库](../reference/build.zh.md)，检查本地配方。
+应看到 `pacend/0.1.0-alpha.2` 和 `PACE/1.4.1`，默认构建还会显示 `LuaJIT`。如果报依赖版本不存在，先[更新包仓库](../reference/build.zh.md)，检查本地配方。
 
 ## 先检查，再监听
 

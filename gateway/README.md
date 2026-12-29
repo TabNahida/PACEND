@@ -2,7 +2,9 @@
 
 [简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
 
-On Windows x64, unzip the package and run `.\paced.exe` from PowerShell. Choose full (default) or minimal. On Unix the standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
+On Windows x64, unzip the package and run `.\paced.exe` from PowerShell. Choose full (default) or minimal. **Both Windows builds support one worker only.** Set `workers = 1` at the top level of the TOML file or omit it. Higher values fail configuration validation. See [PACE #154](https://github.com/TabNahida/PACE/issues/154).
+
+On Unix the standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
 
 From an unpacked distribution run the following commands. Open http://127.0.0.1:8080/ and stop with Ctrl+C.
 For the proxy example, start two origins on ports 9001 and 9002, substitute `pace.toml` for `static.toml`

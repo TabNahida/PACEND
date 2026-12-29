@@ -1,4 +1,4 @@
-<!-- source-hash: d2fe295d24b3 -->
+<!-- source-hash: 6e7598bbc4d1 -->
 
 <p align="center"><img src="docs/assets/pacend.svg" width="100%" alt="PACEND · HTTP/1.1 · HTTP/2 · HTTP/3"></p>
 
@@ -8,9 +8,11 @@
 
 ## 下载预发布版
 
-[v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) 提供 Linux 和 macOS 的 `x86_64`、`arm64` 预编译包。`main` 的构建矩阵还包括 FreeBSD amd64 和 Windows x64 独立版 PACED。详见[平台范围](docs/reference/build.zh.md#平台范围)。下载压缩包和同名的 `.sha256` 文件，解压前用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验。两个程序可以独立安装。
+[v0.1.0-alpha.2](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) 为 Linux 和 macOS（`x86_64`、`arm64`）以及 FreeBSD 14.5（amd64）分别提供 PACEND 和 PACED 安装包。Linux 需要 glibc 2.17 或更高版本。macOS 上，集成版与完整版的部署目标为 12.0，精简版为 11.0。详见[平台范围](docs/reference/build.zh.md#平台范围)。
 
-已发布的 `v0.1.0-alpha` Linux 包面向 glibc 2.28，`main` 上的发行构建已将目标降至 glibc 2.17。macOS 上，集成版与完整版的部署目标为 12.0，精简版为 11.0。详见[运行库与构建要求](docs/reference/build.zh.md)。
+**Windows x64 仅提供独立版 PACED，full 和 minimal 均只支持单 worker。** 在 TOML 顶层设置 `workers = 1`，也可省略此项使用默认值。设为更大的值时，`check` 和 `run` 都会报错。多 worker 支持进度见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。
+
+下载压缩包和同名的 `.sha256` 文件。解压前，macOS 用 `shasum -a 256 -c 文件名.tar.gz.sha256` 校验，Linux 和 FreeBSD 用 `sha256sum -c 文件名.tar.gz.sha256` 校验，Windows 在 PowerShell 中用 `(Get-FileHash 文件名.zip -Algorithm SHA256).Hash` 与校验值比对。
 
 | 压缩包 | 程序 | 用途 |
 |---|---|---|

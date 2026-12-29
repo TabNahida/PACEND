@@ -1,4 +1,4 @@
-<!-- source-hash: ca6381604276 -->
+<!-- source-hash: f0d908ba19a2 -->
 
 # 构建选项与依赖
 
@@ -8,7 +8,7 @@
 
 ## 平台范围
 
-[CI](../../.github/workflows/gateway.yml) 为 Linux、macOS（x86_64 和 arm64）以及 FreeBSD 14.5（amd64）构建三个版本。Windows x64 仅构建两个独立版。首个 Alpha 的下载包仍为 Linux 和 macOS 版本。
+[CI](../../.github/workflows/gateway.yml) 为 Linux、macOS（x86_64 和 arm64）以及 FreeBSD 14.5（amd64）构建三个版本。Windows x64 仅构建两个独立版。[v0.1.0-alpha.2](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) 提供全部 17 个安装包。
 
 FreeBSD 复用 [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.zh.md) 的 kqueue 后端，用 GNU Make 构建 LuaJIT。安装 `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` 和 xmake。运行 `bash scripts/build_release.sh integrated build/release-bin` 构建集成版。FreeBSD 使用 tar.gz 归档，不附带 systemd 单元。
 
@@ -46,7 +46,7 @@ Linux release 默认关闭 PGO 和 LTO。Linux Clang 可分两次构建，分别
 
 ## 预编译包的运行要求
 
-`main` 的 Linux 发行脚本使用 GCC 14.4 和 glibc 2.17 的头文件与库，静态链接 libstdc++ 和 libgcc。发行检查会拒绝引用更高版本 glibc 符号或动态依赖这两个编译器运行库的程序。已发布的 `v0.1.0-alpha` 下载包仍面向 glibc 2.28。实际符号版本和动态库见包内 `manifest.json`。仅安装 musl 的系统不能直接运行这些包。
+`v0.1.0-alpha.2` 的 Linux 发行脚本使用 GCC 14.4 和 glibc 2.17 的头文件与库，静态链接 libstdc++ 和 libgcc。发行检查会拒绝引用更高版本 glibc 符号或动态依赖这两个编译器运行库的程序。已发布的 `v0.1.0-alpha` 下载包仍面向 glibc 2.28。实际符号版本和动态库见包内 `manifest.json`。仅安装 musl 的系统不能直接运行这些包。
 
 在 CentOS 7.9 x86_64（内核 `3.10.0-1160.el7.x86_64`）上，PACEND 的静态文件、Lua、反向代理、TLS、HTTP/2、HTTP/3 和 TOML 站点均通过请求测试。测试在 KVM 中启动该内核和 CentOS 7 用户态。使用 systemd 219 时，Linux 集成包的 `pacend-el7.service` 已通过普通账户启动、健康检查和停机测试。详见[服务配置](../../gateway/README.zh.md)。启用两个 QUIC worker 时，内核提示 eBPF 属于技术预览。部署前请按实际内核和 worker 配置复测。
 

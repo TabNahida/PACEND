@@ -6,9 +6,11 @@
 
 ## Download the prerelease
 
-Choose a package from [v0.1.0-alpha](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha) for Linux or macOS on `x86_64` or `arm64`. The build matrix on `main` also includes FreeBSD amd64 and standalone PACED for Windows x64. See [platform coverage](docs/reference/build.md#platform-coverage). Download the archive and matching `.sha256` file. Run `shasum -a 256 -c NAME.tar.gz.sha256` before extracting. The programs install independently.
+[v0.1.0-alpha.2](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) provides separate PACEND and PACED packages for Linux and macOS (`x86_64` and `arm64`) and FreeBSD 14.5 (amd64). Linux requires glibc 2.17 or later. macOS deployment targets are 12.0 for integrated and full, and 11.0 for minimal. See [platform coverage](docs/reference/build.md#platform-coverage).
 
-The published `v0.1.0-alpha` Linux packages target glibc 2.28. The release build on `main` targets glibc 2.17. On macOS the deployment targets are 12.0 for integrated and full, and 11.0 for minimal. See [runtime and build requirements](docs/reference/build.md).
+**Windows x64 supports standalone PACED only. Both full and minimal require a single worker.** Set `workers = 1` in the top-level TOML settings or omit it to use the default. Both `check` and `run` reject higher values. See [PACE #154](https://github.com/TabNahida/PACE/issues/154).
+
+Download the archive and its matching `.sha256` file. Before extracting, verify the checksum with `shasum -a 256 -c NAME.tar.gz.sha256` on macOS, `sha256sum -c NAME.tar.gz.sha256` on Linux or FreeBSD, or compare `(Get-FileHash NAME.zip -Algorithm SHA256).Hash` with the checksum on Windows.
 
 | Archive | Binary | Use |
 |---|---|---|

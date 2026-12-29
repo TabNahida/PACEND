@@ -1,10 +1,12 @@
-<!-- source-hash: 366bf82ff6c8 -->
+<!-- source-hash: 662b18204263 -->
 
 # PACEND 网关
 
 [English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
 
-Windows x64 提供 full（默认）和 minimal 两种 ZIP，解压后在 PowerShell 中运行 `.\paced.exe`。Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
+Windows x64 提供 full（默认）和 minimal 两种 ZIP，解压后在 PowerShell 中运行 `.\paced.exe`。**Windows 两种构建均只支持单 worker。** 在 TOML 顶层设置 `workers = 1` 或省略此项。设置更大的值将无法通过配置校验。详见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。
+
+Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
 
 解包后执行以下命令，访问 http://127.0.0.1:8080/ ，用 Ctrl+C 停机。要试用代理示例，先在本机 9001 和 9002 端口启动源站，将两条命令中的 `static.toml` 换成 `pace.toml`，再用 `curl -H 'Host: localhost' http://127.0.0.1:8080/api/` 访问。
 
