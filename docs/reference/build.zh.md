@@ -1,4 +1,4 @@
-<!-- source-hash: 3643f98d0b22 -->
+<!-- source-hash: 6ad274e48ac6 -->
 
 # 构建选项与依赖
 
@@ -8,7 +8,7 @@
 
 ## 平台范围
 
-[CI](../../.github/workflows/gateway.yml) 为 Linux、macOS（x86_64 和 arm64）以及 FreeBSD 14.4（amd64）构建三个版本。Windows x64 仅构建两个独立版。首个 Alpha 的下载包仍为 Linux 和 macOS 版本。
+[CI](../../.github/workflows/gateway.yml) 为 Linux、macOS（x86_64 和 arm64）以及 FreeBSD 14.5（amd64）构建三个版本。Windows x64 仅构建两个独立版。首个 Alpha 的下载包仍为 Linux 和 macOS 版本。
 
 FreeBSD 复用 [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.zh.md) 的 kqueue 后端，用 GNU Make 构建 LuaJIT。安装 `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` 和 xmake。运行 `bash scripts/build_release.sh integrated build/release-bin` 构建集成版。FreeBSD 使用 tar.gz 归档，不附带 systemd 单元。
 

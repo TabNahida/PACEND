@@ -1,4 +1,4 @@
-<!-- source-hash: 6c1143fcd1f3 -->
+<!-- source-hash: 32b7d613839f -->
 
 # 测试改动与维护文档
 
@@ -45,3 +45,14 @@ build/docs-venv/bin/mkdocs serve
 ```
 
 静态站点输出到 `build/site`。打开 `http://127.0.0.1:8000/` 检查两种语言。网关页面也会随独立包分发，解压后链接仍应可用。
+
+## 收集发布附件
+
+检出与成功打包的工作流一致的提交，只下载该次运行的构建产物。脚本检查版本、平台、构建类型、运行库要求和 SHA-256 文件，再将 17 个压缩包及 17 个校验文件复制到新目录。此步骤不会创建标签或发布版本。
+
+```sh
+gh run download "$RUN_ID" -D "build/artifacts-$RUN_ID"
+python3 -B scripts/collect_release.py "build/artifacts-$RUN_ID" --output "build/release-$RUN_ID"
+```
+
+PACEND 集成版和 PACED full、minimal 分开发包。Linux 和 macOS 各有六个 tar.gz，FreeBSD amd64 有三个 tar.gz，Windows x64 有两个 PACED ZIP。

@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: vmactions/freebsd-vm@v1
         with:
-          release: '14.4'
+          release: '14.5'
           prepare: |
             set -eu
             pkg install -y python3 git pkgconf gmake cmake ninja curl unzip gsed bash perl5
@@ -126,7 +126,7 @@ jobs:
             scripts/check_gateway_bundle.sh "$binary" dist --profile "${{ matrix.profile }}" "$@" -v
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.profile == 'integrated' && 'pacend' || 'paced' }}-freebsd-14.4-${{ matrix.profile }}
+          name: ${{ matrix.profile == 'integrated' && 'pacend' || 'paced' }}-freebsd-14.5-${{ matrix.profile }}
           path: dist/
           if-no-files-found: error
 
@@ -148,14 +148,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Build and run the Windows PACED archive
+      - name: Build the standalone gateway with native MSVC
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Path standalone/src | Out-Null
+          Copy-Item xmake.lua standalone
+          Copy-Item -Recurse src/gateway standalone/src
+          Copy-Item -Recurse gateway standalone
+          Set-Location standalone
+          xmake f -P . -y -p windows -a x64 -m release --gateway_profile=${{ matrix.profile }}
+          xmake build -P . -y -j 4 pacend
+          xmake test -P .
+      - name: Verify and run the Windows PACED archive
         shell: bash
         env:
           PYTHON: python
           PYTHONUTF8: '1'
         run: |
           python -B tests/test_gateway_package.py
-          scripts/check_gateway_standalone.sh "${{ matrix.profile }}" standalone -p windows -a x64
           binary=standalone/build/windows/x64/release/paced.exe
           python -B scripts/package_gateway.py "$binary" --check-runtime "${{ matrix.profile }}"
           tests=(--crypto none --expect-features http1)
@@ -169,3 +181,14 @@ jobs:
           name: paced-windows-x64-${{ matrix.profile }}
           path: dist/
           if-no-files-found: error
+
+  verify-release:
+    needs: [archive, freebsd, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: build/artifacts
+      - run: python3 -B scripts/collect_release.py build/artifacts

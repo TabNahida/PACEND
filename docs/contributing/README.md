@@ -43,3 +43,14 @@ build/docs-venv/bin/mkdocs serve
 ```
 
 The generated site goes to `build/site`. Check both languages at `http://127.0.0.1:8000/`. The gateway pages also ship inside the standalone archives, so keep their links usable after extraction.
+
+## Collect release assets
+
+Use a checkout of the same commit as the successful archives run. Download the artifacts for that run only. The collector checks versions, platforms, profiles, runtime requirements and SHA-256 sidecars before copying 17 archives and 17 checksums to a new directory. It does not create a tag or publish anything.
+
+```sh
+gh run download "$RUN_ID" -D "build/artifacts-$RUN_ID"
+python3 -B scripts/collect_release.py "build/artifacts-$RUN_ID" --output "build/release-$RUN_ID"
+```
+
+Keep PACEND integrated and PACED full/minimal separate. Linux and macOS each ship six tarballs. FreeBSD amd64 ships three tarballs. Windows x64 ships two PACED ZIP files.

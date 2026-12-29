@@ -6,7 +6,7 @@ Use Git, xmake 3.0+ and a C++23 compiler and standard library. Run these command
 
 ## Platform coverage
 
-[CI](../../.github/workflows/gateway.yml) builds all three profiles on Linux and macOS (x86_64 and arm64) and FreeBSD 14.4 (amd64). Windows x64 builds the standalone profiles only. The original Alpha downloads cover Linux and macOS.
+[CI](../../.github/workflows/gateway.yml) builds all three profiles on Linux and macOS (x86_64 and arm64) and FreeBSD 14.5 (amd64). Windows x64 builds the standalone profiles only. The original Alpha downloads cover Linux and macOS.
 
 FreeBSD uses [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.md) with kqueue and builds LuaJIT with GNU Make. Install `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` and xmake. Run `bash scripts/build_release.sh integrated build/release-bin` for the server. FreeBSD archives use tar.gz and omit systemd units.
 
