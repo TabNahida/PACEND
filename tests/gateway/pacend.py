@@ -3,6 +3,7 @@
 import argparse
 import concurrent.futures
 import contextlib
+import errno
 import hashlib
 import http.client
 import http.server
@@ -41,7 +42,7 @@ class Origin(http.server.BaseHTTPRequestHandler):
         pass
 
     def handle(self):
-        with contextlib.suppress(ConnectionResetError, BrokenPipeError):
+        with contextlib.suppress(ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
             super().handle()
 
     def do_POST(self):
@@ -124,17 +125,31 @@ def origin(tls=False, handler=Origin):
             worker.join()
 
 
+def choose_ports():
+    # TCP and UDP can have different reserved port ranges on Windows. QUIC
+    # needs the same port as HTTPS. Check both before launching the server.
+    with socket.socket() as admin:
+        admin.bind(("127.0.0.1", 0))
+        for attempt in range(32):
+            with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+                first, second = (tcp, udp) if attempt % 2 == 0 else (udp, tcp)
+                first.bind(("127.0.0.1", 0))
+                if HTTP3:
+                    try:
+                        second.bind(first.getsockname())
+                    except OSError as exc:
+                        if exc.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013) and attempt < 31:
+                            continue
+                        raise
+                return tcp.getsockname()[1], admin.getsockname()[1]
+
+
 class Gateway(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.path = Path(work.name) / "config.toml"
-        # Hold both bindings while choosing ports so the OS cannot reuse one for the other.
-        with socket.socket() as sock, socket.socket() as admin:
-            sock.bind(("127.0.0.1", 0))
-            admin.bind(("127.0.0.1", 0))
-            self.port = sock.getsockname()[1]
-            self.admin_port = admin.getsockname()[1]
+        self.port, self.admin_port = choose_ports()
         self.listen = f'listen = "127.0.0.1:{self.port}"\n'
         self.site = '[[site]]\nhosts = ["localhost"]\n'
         self.log_config = '[observability]\naccess_log = "access.jsonl"\n'
