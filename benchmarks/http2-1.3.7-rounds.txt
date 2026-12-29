@@ -1,0 +1,332 @@
+[tls-base]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8835.5      18.607
+  1024       1     lite      10321.5      21.015
+  1024       1   pacend       8688.5      18.826
+  1024       2     lite      10077.5      21.296
+  1024       2   pacend       8335.0      21.810
+  1024       2     pace       8373.0      19.351
+  1024       3   pacend       8777.0      21.746
+  1024       3     pace       8226.5      19.694
+  1024       3     lite       9875.5      21.675
+  1024  median   pacend       8688.5      21.746
+  1024  median     pace       8373.0      19.351
+  1024  median     lite      10077.5      21.296
+     1       1     lite     459798.5       1.398
+     1       1   pacend     413209.5       2.113
+     1       1     pace     410507.5       2.127
+     1       2   pacend     419369.0       2.019
+     1       2     pace     415882.5       1.837
+     1       2     lite     443823.0       1.621
+     1       3     pace     425702.0       1.773
+     1       3     lite     458071.5       1.635
+     1       3   pacend     404219.5       1.948
+     1  median   pacend     413209.5       2.019
+     1  median     pace     415882.5       1.837
+     1  median     lite     458071.5       1.621
+
+[clear-base]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace      12270.5      14.306
+  1024       1     lite      17523.5      13.819
+  1024       1   pacend      12444.5      14.169
+  1024       2     lite      17728.5      13.403
+  1024       2   pacend      12472.0      14.572
+  1024       2     pace      12166.5      14.828
+  1024       3   pacend      12115.5      14.729
+  1024       3     pace      11958.5      15.300
+  1024       3     lite      17828.5      13.510
+  1024  median   pacend      12444.5      14.572
+  1024  median     pace      12166.5      14.828
+  1024  median     lite      17728.5      13.510
+     1       1     lite     465664.0       2.734
+     1       1   pacend     419807.0       2.773
+     1       1     pace     436157.0       2.940
+     1       2   pacend     436774.0       2.369
+     1       2     pace     439000.0       2.877
+     1       2     lite     497085.0       2.189
+     1       3     pace     442570.5       2.760
+     1       3     lite     476358.5       2.342
+     1       3   pacend     428032.5       3.255
+     1  median   pacend     428032.5       2.773
+     1  median     pace     439000.0       2.877
+     1  median     lite     476358.5       2.342
+
+[tls-mem]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 pacend 33083 20.09 58.87 58.91 59.08 59.08 0.0076 417.13
+memory 1024 pace 32854 17.98 50.00 50.00 50.20 50.20 0.0009 416.08
+memory 1024 lite 39542 5.60 13.50 14.61 12.63 12.63 17.7312 343.43
+memory 1 pacend 1674150 59.08 53.46 53.49 53.49 53.49 0.0002 9.04
+memory 1 pace 1702927 50.20 36.62 36.62 36.64 36.64 0.0002 9.05
+memory 1 lite 1847733 12.63 13.30 13.34 13.27 13.27 0.0011 8.20
+
+[t-writer]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8376.5      19.525
+  1024       1 pace_before       8331.5      20.241
+  1024       2 pace_before       8424.0      19.697
+  1024       2     pace       8218.0      20.517
+  1024       3     pace       7953.0      22.188
+  1024       3 pace_before       8292.0      20.923
+  1024       4 pace_before       8113.0      20.890
+  1024       4     pace       8152.5      20.865
+  1024  median pace_before       8311.8      20.565
+  1024  median     pace       8185.2      20.691
+
+[t-step]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8589.5      21.441
+  1024       1 pace_before       8304.5      20.878
+  1024       2 pace_before       8361.0      20.328
+  1024       2     pace       8229.5      19.736
+  1024       3     pace       8458.0      20.464
+  1024       3 pace_before       8542.5      20.893
+  1024       4 pace_before       8425.5      20.576
+  1024       4     pace       8573.5      20.855
+  1024  median pace_before       8393.2      20.727
+  1024  median     pace       8515.8      20.660
+
+[t-both]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8612.5      20.278
+  1024       1 pace_before       8634.0      21.602
+  1024       2 pace_before       8424.0      20.159
+  1024       2     pace       8334.0      22.293
+  1024       3     pace       8461.0      20.097
+  1024       3 pace_before       8280.0      20.456
+  1024       4 pace_before       8234.0      22.788
+  1024       4     pace       8413.5      20.423
+  1024  median pace_before       8352.0      21.029
+  1024  median     pace       8437.2      20.350
+
+[t-copy]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8342.0      19.483
+  1024       1 pace_before       8167.5      26.700
+  1024       2 pace_before       8106.5      20.026
+  1024       2     pace       8184.0      20.976
+  1024       3     pace       8402.5      21.263
+  1024       3 pace_before       8491.5      20.409
+  1024       4 pace_before       8321.5      19.723
+  1024       4     pace       8571.5      20.359
+  1024  median pace_before       8244.5      20.218
+  1024  median     pace       8372.2      20.668
+
+[t-all]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8566.0      20.777
+  1024       1 pace_before       8272.5      20.207
+  1024       2 pace_before       8106.0      20.284
+  1024       2     pace       8243.5      21.315
+  1024       3     pace       8604.5      20.440
+  1024       3 pace_before       8171.0      21.422
+  1024       4 pace_before       8264.0      21.210
+  1024       4     pace       8128.0      21.422
+  1024  median pace_before       8217.5      20.747
+  1024  median     pace       8404.8      21.046
+
+[t-cap]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8661.5      19.637
+  1024       1 pace_before       8126.0      22.239
+  1024       2 pace_before       8132.5      21.696
+  1024       2     pace       8420.0      19.771
+  1024       3     pace       8262.0      22.577
+  1024       3 pace_before       7875.0      21.026
+  1024       4 pace_before       8123.5      21.377
+  1024       4     pace       8592.5      20.156
+  1024  median pace_before       8124.8      21.537
+  1024  median     pace       8506.2      19.964
+
+[t-stop]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8917.5      20.992
+  1024       1 pace_before       8315.5      20.595
+  1024       2 pace_before       8404.5      20.264
+  1024       2     pace       8824.5      19.416
+  1024       3     pace       8717.5      20.044
+  1024       3 pace_before       8104.5      20.610
+  1024       4 pace_before       8151.5      20.480
+  1024       4     pace       8466.0      20.427
+  1024  median pace_before       8233.5      20.537
+  1024  median     pace       8771.0      20.236
+
+[t-capstep]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       8749.0      19.312
+  1024       1 pace_before       7867.0      23.159
+  1024       2 pace_before       8061.0      21.099
+  1024       2     pace       8432.0      19.770
+  1024       3     pace       8486.0      21.650
+  1024       3 pace_before       8012.0      20.477
+  1024       4 pace_before       8180.0      20.687
+  1024       4     pace       8885.0      20.130
+  1024  median pace_before       8036.5      20.893
+  1024  median     pace       8617.5      19.950
+
+[cap-repeat]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace       9192.7      19.171
+  1024       1 pace_before       8539.0      20.649
+  1024       2 pace_before       8424.3      19.755
+  1024       2     pace       8358.0      21.691
+  1024       3     pace       8584.3      22.218
+  1024       3 pace_before       8231.3      21.297
+  1024       4 pace_before       8341.3      21.720
+  1024       4     pace       8642.0      19.968
+  1024  median pace_before       8382.8      20.973
+  1024  median     pace       8613.2      20.829
+  4096       1 pace_before       2119.3      39.060
+  4096       1     pace       2210.3      37.737
+  4096       2     pace       2214.3      40.811
+  4096       2 pace_before       2078.3      42.501
+  4096       3 pace_before       2112.3      38.644
+  4096       3     pace       2148.7      46.856
+  4096       4     pace       2207.0      38.350
+  4096       4 pace_before       2116.7      38.988
+  4096  median pace_before       2114.5      39.024
+  4096  median     pace       2208.7      39.580
+
+[small-writer]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1     pace     430649.0       2.126
+     1       1 pace_before     422654.0       2.052
+     1       2 pace_before     417443.0       2.809
+     1       2     pace     434675.5       1.985
+     1       3     pace     427901.0       2.293
+     1       3 pace_before     424818.5       2.085
+     1       4 pace_before     413282.0       2.321
+     1       4     pace     416418.5       2.820
+     1  median pace_before     420048.5       2.203
+     1  median     pace     429275.0       2.209
+
+[small-step]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1     pace     425557.0       2.144
+     1       1 pace_before     418121.0       2.185
+     1       2 pace_before     409539.5       2.727
+     1       2     pace     416923.0       2.604
+     1       3     pace     420395.0       2.179
+     1       3 pace_before     425656.5       2.310
+     1       4 pace_before     420469.0       2.439
+     1       4     pace     415483.5       2.570
+     1  median pace_before     419295.0       2.375
+     1  median     pace     418659.0       2.375
+
+[cap-small]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1     pace     417435.5       1.954
+     1       1 pace_before     418557.5       2.031
+     1       2 pace_before     420344.0       2.316
+     1       2     pace     427464.0       1.829
+     1       3     pace     421042.0       2.037
+     1       3 pace_before     421582.5       2.172
+     1       4 pace_before     422147.0       1.843
+     1       4     pace     422170.5       2.235
+     1  median pace_before     420963.2       2.102
+     1  median     pace     421606.2       1.995
+
+[t-clear]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace      13981.0      13.782
+  1024       1 pace_before      11970.5      14.925
+  1024       2 pace_before      11994.0      14.896
+  1024       2     pace      13780.0      14.930
+  1024       3     pace      14471.0      13.129
+  1024       3 pace_before      12065.5      14.961
+  1024       4 pace_before      11831.5      14.987
+  1024       4     pace      13854.5      13.533
+  1024  median pace_before      11982.2      14.943
+  1024  median     pace      13917.8      13.658
+
+[clear-repeat]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1     pace      14747.0      13.052
+  1024       1 pace_before      12505.3      15.038
+  1024       2 pace_before      12491.3      14.410
+  1024       2     pace      14646.0      13.197
+  1024       3     pace      14430.7      13.355
+  1024       3 pace_before      12363.3      14.477
+  1024       4 pace_before      12401.7      14.364
+  1024       4     pace      14236.0      13.031
+  1024  median pace_before      12446.5      14.444
+  1024  median     pace      14538.3      13.124
+
+[buff]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9278.0      19.984
+  1024       1   before       8028.0      22.354
+  1024       2   before       8102.0      20.853
+  1024       2   pacend       9388.0      19.095
+  1024       3   pacend       9139.5      18.809
+  1024       3   before       8390.5      20.577
+  1024       4   before       8382.5      20.400
+  1024       4   pacend       9146.5      18.947
+  1024  median   before       8242.2      20.715
+  1024  median   pacend       9212.2      19.021
+     1       1   before     425222.5       2.279
+     1       1   pacend     476698.0       2.121
+     1       2   pacend     474203.5       2.172
+     1       2   before     428283.5       1.790
+     1       3   before     420901.0       2.025
+     1       3   pacend     479616.5       1.785
+     1       4   pacend     474111.0       2.123
+     1       4   before     418502.0       2.149
+     1  median   before     423061.8       2.087
+     1  median   pacend     475450.8       2.122
+
+[buff-mem]
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 42447 16.82 53.83 53.83 51.92 51.92 0.0150 413.46
+memory 1024 pacend 46172 15.93 194.90 194.92 190.93 190.93 0.0318 370.35
+memory 1024 lite 49990 5.59 12.91 14.46 10.32 10.32 34.7721 347.87
+
+[buff-repeat]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       9338.7      18.786
+  1024       1     lite      10106.7      21.418
+  1024       1   before       8718.7      19.327
+  1024       2     lite      10018.0      20.746
+  1024       2   before       8656.3      19.291
+  1024       2   pacend       9377.0      20.614
+  1024       3   before       8566.3      19.105
+  1024       3   pacend       9052.0      19.060
+  1024       3     lite       9873.0      21.924
+  1024  median   before       8656.3      19.291
+  1024  median   pacend       9338.7      19.060
+  1024  median     lite      10018.0      21.418
+
+[buff-small]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     484866.3       1.741
+     1       1     lite     463633.3       1.548
+     1       1   before     434435.7       1.773
+     1       2     lite     461133.7       1.800
+     1       2   before     420890.0       2.042
+     1       2   pacend     481827.7       1.842
+     1       3   before     427618.0       1.731
+     1       3   pacend     481766.0       1.514
+     1       3     lite     444820.0       1.894
+     1  median   before     427618.0       1.773
+     1  median   pacend     481827.7       1.741
+     1  median     lite     461133.7       1.800

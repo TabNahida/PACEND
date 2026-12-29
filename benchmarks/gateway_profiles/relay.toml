@@ -1,0 +1,12 @@
+# Single 1 MiB HTTP/1.1 origin on port 9001. Compare workers = 1, 2 and 3.
+listen = "127.0.0.1:8080"
+workers = 3
+max_requests_per_connection = 10000000
+
+[[site]]
+hosts = ["localhost"]
+
+[[site.proxy]]
+prefix = "/"
+upstreams = ["http://127.0.0.1:9001"]
+relay_threshold = 131072

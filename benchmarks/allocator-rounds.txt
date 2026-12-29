@@ -1,0 +1,321 @@
+[final-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+nginx: /tmp/openresty/nginx/sbin/nginx (nginx version: openresty/1.31.9.1)
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     475376.7       2.532
+     1       1     lite     403487.7       2.510
+     1       1   before     475645.3       2.741
+     1       1    nginx     486879.3       2.784
+     1       2     lite     392348.7       2.588
+     1       2   before     473064.3       2.526
+     1       2    nginx     485008.3       2.490
+     1       2   pacend     481798.7       2.501
+     1       3   before     475501.7       2.359
+     1       3    nginx     481893.7       2.483
+     1       3   pacend     476245.3       3.192
+     1       3     lite     390987.3       2.781
+     1       4    nginx     479039.0       3.425
+     1       4   pacend     475301.0       2.695
+     1       4     lite     383618.7       2.608
+     1       4   before     467237.3       3.073
+     1  median    nginx     483451.0       2.637
+     1  median   pacend     475811.0       2.613
+     1  median     lite     391668.0       2.598
+     1  median   before     474283.0       2.633
+  1024       1     lite      21460.7      13.676
+  1024       1   before       9643.3      18.698
+  1024       1    nginx       8509.3      68.910
+  1024       1   pacend      15031.3      13.839
+  1024       2   before      10505.3      18.238
+  1024       2    nginx       7344.3      85.597
+  1024       2   pacend      14812.0      13.089
+  1024       2     lite      21133.3      13.651
+  1024       3    nginx       7789.0      92.173
+  1024       3   pacend      14757.0      12.686
+  1024       3     lite      21059.7      13.518
+  1024       3   before       9849.3      17.740
+  1024       4   pacend      14819.3      12.429
+  1024       4     lite      21015.3      13.654
+  1024       4   before      11045.7      17.284
+  1024       4    nginx       8249.0      80.302
+  1024  median    nginx       8019.0      82.950
+  1024  median   pacend      14815.7      12.887
+  1024  median     lite      21096.5      13.653
+  1024  median   before      10177.3      17.989
+before CPU (including startup, warm-up, shutdown): 101.833s, 16.232 us/req
+lite CPU (including startup, warm-up, shutdown): 97.872s, 18.246 us/req
+pacend CPU (including startup, warm-up, shutdown): 99.750s, 15.625 us/req
+nginx CPU (including startup, warm-up, shutdown): 97.432s, 15.346 us/req
+
+[final-h2]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+nginx: /tmp/openresty/nginx/sbin/nginx (nginx version: openresty/1.31.9.1)
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     400745.3       2.582
+     1       1     lite     432241.7       1.830
+     1       1   before     399603.3       1.688
+     1       1    nginx     378783.0       1.885
+     1       2     lite     435405.3       1.971
+     1       2   before     396212.3       2.107
+     1       2    nginx     367600.7       2.225
+     1       2   pacend     410426.0       2.047
+     1       3   before     392918.7       2.054
+     1       3    nginx     334949.0       2.924
+     1       3   pacend     418395.3       2.085
+     1       3     lite     451072.7       1.918
+     1       4    nginx     368800.0       1.787
+     1       4   pacend     421364.7       1.857
+     1       4     lite     450870.0       1.851
+     1       4   before     403818.0       2.389
+     1  median    nginx     368200.3       2.055
+     1  median   pacend     414410.7       2.066
+     1  median     lite     443137.7       1.885
+     1  median   before     397907.8       2.080
+  1024       1     lite       9967.3      22.864
+  1024       1   before       8491.0      25.110
+  1024       1    nginx       2998.7     207.621
+  1024       1   pacend       8071.7      20.199
+  1024       2   before       7736.7      21.173
+  1024       2    nginx       3877.3     242.610
+  1024       2   pacend       8110.7      21.148
+  1024       2     lite       9898.0      21.129
+  1024       3    nginx       3901.3     179.409
+  1024       3   pacend       7968.7      21.182
+  1024       3     lite       9894.3      21.300
+  1024       3   before       7845.7      21.095
+  1024       4   pacend       7888.7      22.593
+  1024       4     lite       9732.0      22.666
+  1024       4   before       7423.0      24.479
+  1024       4    nginx       3016.7     201.293
+  1024  median    nginx       3447.0     204.457
+  1024  median   pacend       8020.2      21.165
+  1024  median     lite       9896.2      21.983
+  1024  median   before       7791.2      22.826
+before CPU (including startup, warm-up, shutdown): 96.392s, 18.382 us/req
+lite CPU (including startup, warm-up, shutdown): 96.720s, 16.524 us/req
+pacend CPU (including startup, warm-up, shutdown): 95.503s, 17.527 us/req
+nginx CPU (including startup, warm-up, shutdown): 79.734s, 16.781 us/req
+
+[more-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+   256       1   pacend      84441.0       4.371
+   256       1     lite      83013.5       4.721
+   256       1   before      61019.5       4.759
+   256       2     lite      82577.5       4.923
+   256       2   before      63576.0       4.866
+   256       2   pacend      82306.0       4.408
+   256       3   before      61361.5       4.767
+   256       3   pacend      83675.0       4.279
+   256       3     lite      82564.5       4.635
+   256  median   before      61361.5       4.767
+   256  median   pacend      83675.0       4.371
+   256  median     lite      82577.5       4.721
+  4096       1     lite       3690.5      35.256
+  4096       1   before       2166.0      71.182
+  4096       1   pacend       2472.0      53.877
+  4096       2   before       2310.5      53.690
+  4096       2   pacend       2545.5      46.920
+  4096       2     lite       3731.5      35.667
+  4096       3   pacend       2526.0      45.722
+  4096       3     lite       3766.0      36.448
+  4096       3   before       2459.0      47.378
+  4096  median   before       2310.5      53.690
+  4096  median   pacend       2526.0      46.920
+  4096  median     lite       3731.5      35.667
+lite CPU (including startup, warm-up, shutdown): 46.145s, 76.613 us/req
+pacend CPU (including startup, warm-up, shutdown): 52.190s, 86.859 us/req
+before CPU (including startup, warm-up, shutdown): 55.651s, 125.245 us/req
+
+[mi-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: /tmp/mi/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      16027.5      13.997
+  1024       1   before       9546.5      18.534
+  1024       2   before       9657.5      18.510
+  1024       2   pacend      15326.0      13.554
+  1024       3   pacend      15982.0      14.073
+  1024       3   before       9821.0      19.010
+  1024  median   before       9657.5      18.534
+  1024  median   pacend      15982.0      13.997
+     1       1   before     482109.0       3.682
+     1       1   pacend     478576.0       3.061
+     1       2   pacend     482055.0       2.471
+     1       2   before     468364.0       2.879
+     1       3   before     463563.5       2.814
+     1       3   pacend     481337.5       3.163
+     1  median   before     468364.0       2.879
+     1  median   pacend     481337.5       3.061
+pacend CPU (including startup, warm-up, shutdown): 53.964s, 15.524 us/req
+before CPU (including startup, warm-up, shutdown): 53.827s, 15.948 us/req
+
+[je-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: /tmp/je/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      14826.0      16.094
+  1024       1   before       9172.0      19.773
+  1024       2   before      10028.0      18.682
+  1024       2   pacend      15068.5      13.857
+  1024       3   pacend      15340.0      13.371
+  1024       3   before      10146.5      18.782
+  1024  median   before      10028.0      18.782
+  1024  median   pacend      15068.5      13.857
+     1       1   before     477028.5       2.899
+     1       1   pacend     487208.0       4.202
+     1       2   pacend     472217.5       3.231
+     1       2   before     477186.0       3.022
+     1       3   before     477847.0       3.191
+     1       3   pacend     450562.0       3.256
+     1  median   before     477186.0       3.022
+     1  median   pacend     472217.5       3.256
+pacend CPU (including startup, warm-up, shutdown): 53.217s, 15.646 us/req
+before CPU (including startup, warm-up, shutdown): 53.468s, 15.796 us/req
+
+[mi-h2]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pacend: /tmp/mi/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       7625.5      21.601
+  1024       1   pacend       7573.0      22.842
+  1024       2   pacend       7371.0      22.401
+  1024       2   before       7342.0      22.739
+  1024       3   before       7808.0      25.001
+  1024       3   pacend       8240.0      23.012
+  1024  median   pacend       7573.0      22.842
+  1024  median   before       7625.5      22.739
+     1       1   pacend     402576.0       2.684
+     1       1   before     394698.0       2.454
+     1       2   before     390266.5       2.495
+     1       2   pacend     410958.5       2.297
+     1       3   pacend     406702.0       2.702
+     1       3   before     403575.0       1.672
+     1  median   pacend     406702.0       2.684
+     1  median   before     394698.0       2.454
+before CPU (including startup, warm-up, shutdown): 51.597s, 18.354 us/req
+pacend CPU (including startup, warm-up, shutdown): 51.162s, 17.784 us/req
+
+[flow-check]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pacend: /tmp/relay/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       9570.5      18.980
+  1024       1     lite      21546.0      13.536
+  1024       1   pacend      20099.0      14.443
+  1024       2     lite      21403.5      13.318
+  1024       2   pacend      19283.5      15.032
+  1024       2   before       9040.5      22.265
+  1024       3   pacend      19999.5      14.076
+  1024       3   before       8970.0      19.808
+  1024       3     lite      21838.5      13.498
+  1024  median   pacend      19999.5      14.443
+  1024  median   before       9040.5      19.808
+  1024  median     lite      21546.0      13.498
+     1       1     lite     367117.0       4.351
+     1       1   pacend     455828.5       3.980
+     1       1   before     472091.0       2.808
+     1       2   pacend     458485.5       4.078
+     1       2   before     453259.5       3.821
+     1       2     lite     365052.5       3.961
+     1       3   before     461753.0       3.556
+     1       3     lite     355919.5       4.474
+     1       3   pacend     470997.5       2.811
+     1  median   pacend     458485.5       3.980
+     1  median   before     461753.0       3.556
+     1  median     lite     365052.5       4.351
+lite CPU (including startup, warm-up, shutdown): 50.204s, 18.629 us/req
+before CPU (including startup, warm-up, shutdown): 53.137s, 16.036 us/req
+pacend CPU (including startup, warm-up, shutdown): 50.266s, 14.881 us/req
+
+[aws-h2]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: /tmp/aws-test/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     405861.0       3.602
+     1       1     lite     466021.5       1.773
+     1       1   before     411263.5       2.519
+     1       2     lite     459675.5       1.764
+     1       2   before     417571.5       2.243
+     1       2   pacend     413647.0       2.266
+     1       3   before     411075.5       2.604
+     1       3   pacend     409799.5       2.673
+     1       3     lite     436218.0       1.973
+     1  median   before     411263.5       2.519
+     1  median   pacend     409799.5       2.673
+     1  median     lite     459675.5       1.773
+  1024       1     lite       9799.0      24.297
+  1024       1   before       8897.0      21.512
+  1024       1   pacend       8835.5      22.213
+  1024       2   before       7903.0      22.912
+  1024       2   pacend       8202.5      22.502
+  1024       2     lite       9762.5      22.131
+  1024       3   pacend       8534.5      21.344
+  1024       3     lite       9925.0      20.911
+  1024       3   before       8262.0      22.965
+  1024  median   before       8262.0      22.912
+  1024  median   pacend       8534.5      22.213
+  1024  median     lite       9799.0      22.131
+lite CPU (including startup, warm-up, shutdown): 51.751s, 16.381 us/req
+pacend CPU (including startup, warm-up, shutdown): 51.726s, 17.723 us/req
+before CPU (including startup, warm-up, shutdown): 52.145s, 17.817 us/req
+
+[mem-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 46828 5.74 100.14 131.47 19.91 19.91 168.7050 412.36
+memory 1024 pacend 76463 14.22 167.49 167.49 154.98 154.98 0.0227 254.11
+memory 1024 lite 104194 4.29 7.97 8.32 7.92 7.92 0.2121 175.15
+
+[mem-h2]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 39471 10.15 28.16 29.19 24.96 24.96 2.4170 439.06
+memory 1024 pacend 40428 19.93 57.00 57.02 56.97 56.97 0.0158 431.14
+memory 1024 lite 49070 5.61 12.75 14.17 11.32 11.32 29.0460 354.39
+
+[mem-relay]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pacend: /tmp/relay/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 pacend 91870 5.84 17.33 17.64 15.53 15.53 0.2854 201.37
+
+[steady-h1]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/base/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.5))
+lite: /tmp/lite/build/apps/lite_nginx
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 52203 5.75 99.93 125.79 25.76 25.76 134.0068 367.22
+memory 1024 pacend 76758 14.23 167.39 167.39 165.55 165.55 0.0226 248.31
+memory 1024 lite 104761 4.32 8.20 8.56 8.21 8.21 0.0923 172.77

@@ -1,0 +1,10 @@
+run,protocol,requests,accepted,side,recvfrom,eagain,epoll_ctl,bytes_read
+rolesclear,h2c,8192,16,client,120308,112019,105,182168
+rolesclear,h2c,8192,16,origin,175284,8127,16381,8522459820
+rolesclear,h2c,8192,16,unknown,1235,65,130,68162900
+rolesagain,h2c,8192,16,client,120036,111710,100,182155
+rolesagain,h2c,8192,16,origin,177894,8128,16384,8523508480
+rolesagain,h2c,8192,16,unknown,1216,64,128,67114240
+rolestls,tls,8192,16,client,7856,15,82,364007
+rolestls,tls,8192,16,origin,180684,8126,16379,8521411160
+rolestls,tls,8192,16,unknown,1254,66,132,69211560

@@ -1,0 +1,10 @@
+stage,measurement,TCPMemoryPressures,TCPMemoryPressuresChrono,TCPRcvQDrop,RetransSegs,TCPTimeouts,pswpin,pswpout,oom_kill
+through_quadB,since_boot,494,52804,51558,111811,21043,0,0,0
+upgrade_modes_workers_memory,delta,0,0,126,6222,41,0,0,0
+quadC,delta,0,0,0,494,0,0,0,0
+quadD,delta,0,0,0,311,0,0,0,0
+cap4_and_client4,delta,36,124,827,3587,359,0,0,0
+cap2_and_client2,delta,0,0,0,31,2,0,0,0
+cap0,delta,104,5036,7880,16832,2064,0,0,0
+alt2,delta,0,0,0,16,1,0,0,0
+alt4,delta,38,68,719,3335,217,0,0,0

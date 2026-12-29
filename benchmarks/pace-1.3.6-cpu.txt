@@ -1,0 +1,112 @@
+[perf136/article-h1-1024-lite.data]
+# Samples: 10K of event 'cpu-clock'
+ 30.43% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 17.08% [kernel.kallsyms] [k] __arch_copy_from_user - -
+ 4.35% [kernel.kallsyms] [k] __pi_clear_page - -
+ 2.91% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 1.38% [kernel.kallsyms] [k] el0_svc - -
+ 1.24% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+ 1.21% libc.so.6 [.] 0x000000000008f2ac - -
+ 1.11% [kernel.kallsyms] [k] free_unref_page - -
+ 1.04% [kernel.kallsyms] [k] sock_def_readable - -
+ 1.03% [kernel.kallsyms] [k] handle_softirqs - -
+ 1.01% [kernel.kallsyms] [k] free_unref_page_commit - -
+ 0.93% [kernel.kallsyms] [k] free_tail_page_prepare - -
+ 0.92% [kernel.kallsyms] [k] __list_del_entry_valid_or_report - -
+ 0.76% [kernel.kallsyms] [k] __rmqueue_pcplist - -
+ 0.73% [kernel.kallsyms] [k] memset - -
+
+[perf136/article-h1-1024-pacend.data]
+# Samples: 10K of event 'cpu-clock'
+ 34.47% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 15.53% [kernel.kallsyms] [k] __arch_copy_from_user - -
+ 4.61% [kernel.kallsyms] [k] __pi_clear_page - -
+ 2.64% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 1.97% [vdso] [.] __kernel_clock_gettime - -
+ 1.55% [kernel.kallsyms] [k] el0_svc - -
+ 1.08% [kernel.kallsyms] [k] sock_def_readable - -
+ 1.00% [kernel.kallsyms] [k] handle_softirqs - -
+ 0.99% libc.so.6 [.] 0x000000000008f2ac - -
+ 0.89% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+ 0.85% libc.so.6 [.] 0x000000000008f2a8 - -
+ 0.81% [kernel.kallsyms] [k] free_unref_page - -
+ 0.77% [kernel.kallsyms] [k] free_unref_page_commit - -
+ 0.75% [kernel.kallsyms] [k] free_tail_page_prepare - -
+ 0.72% [kernel.kallsyms] [k] skb_release_data - -
+
+[perf136/article-h2-1-lite.data]
+# Samples: 11K of event 'cpu-clock'
+ 4.23% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 3.10% [kernel.kallsyms] [k] el0_svc - -
+ 3.05% [kernel.kallsyms] [k] sock_def_readable - -
+ 2.06% libc.so.6 [.] 0x000000000008f2ac - -
+ 2.01% libc.so.6 [.] cfree - -
+ 1.86% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+ 1.82% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 1.67% lite_nginx [.] aes_gcm_enc_kernel - -
+ 1.52% [kernel.kallsyms] [k] handle_softirqs - -
+ 1.28% lite_nginx [.] fiber::common::BinaryHeap<fiber::event::EventLoop::TimerEntry, 16ul, fiber::event::EventLoop::TimerEntryCompare>::remove(fiber::event::EventLoop::TimerEntry&) - -
+ 1.27% libc.so.6 [.] malloc - -
+ 1.06% [kernel.kallsyms] [k] invoke_syscall - -
+ 0.98% [kernel.kallsyms] [k] memset - -
+ 0.91% [kernel.kallsyms] [k] net_rx_action - -
+ 0.88% [kernel.kallsyms] [k] tcp_ack - -
+
+[perf136/article-h2-1-pacend.data]
+# Samples: 11K of event 'cpu-clock'
+ 3.66% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 3.08% [kernel.kallsyms] [k] sock_def_readable - -
+ 2.74% [kernel.kallsyms] [k] el0_svc - -
+ 2.58% [vdso] [.] __kernel_clock_gettime - -
+ 2.25% libc.so.6 [.] 0x000000000008f2ac - -
+ 1.87% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 1.77% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+ 1.68% pacend [.] pace::http::request::request(pace::http::request&&) - -
+ 1.41% pacend [.] pace::io_context::timer_handle::cancel() - -
+ 1.38% [kernel.kallsyms] [k] handle_softirqs - -
+ 1.32% pacend [.] aes_gcm_enc_128_kernel - -
+ 1.31% pacend [.] pace::cancellation_token::throw_if_error() const - -
+ 1.18% pacend [.] pace::task<void> pace::http2::(anonymous namespace)::drive_server<pace::http2::(anonymous namespace)::tunnel_driver<pace::tls::stream::relay_view, true> >(pace::http2::(a
+ 1.17% pacend [.] pace::io_context::cancellation_records::cancel(unsigned long) - -
+ 1.11% pacend [.] __aarch64_ldadd8_acq_rel - -
+
+[perf136/article-h2-1024-lite.data]
+# Samples: 10K of event 'cpu-clock'
+ 32.47% lite_nginx [.] aes_gcm_enc_kernel - -
+ 15.09% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 7.56% [kernel.kallsyms] [k] __arch_copy_from_user - -
+ 4.59% libc.so.6 [.] 0x00000000000a34c0 - -
+ 4.30% [kernel.kallsyms] [k] __pi_clear_page - -
+ 1.74% [kernel.kallsyms] [k] __list_del_entry_valid_or_report - -
+ 1.39% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 1.18% [kernel.kallsyms] [k] free_unref_page_commit - -
+ 1.00% [kernel.kallsyms] [k] el1_abort - -
+ 0.81% [kernel.kallsyms] [k] sock_def_readable - -
+ 0.78% [kernel.kallsyms] [k] el0_svc - -
+ 0.68% libc.so.6 [.] 0x00000000000a34cc - -
+ 0.58% [kernel.kallsyms] [k] __folio_mod_stat - -
+ 0.57% libc.so.6 [.] 0x000000000008f2ac - -
+ 0.53% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+
+[perf136/article-h2-1024-pacend.data]
+# Samples: 10K of event 'cpu-clock'
+ 28.55% pacend [.] aes_gcm_enc_128_kernel - -
+ 13.71% [kernel.kallsyms] [k] __arch_copy_to_user - -
+ 5.95% [kernel.kallsyms] [k] __arch_copy_from_user - -
+ 5.13% pacend [.] std::__1::__wrap_iter<std::byte*> std::__1::vector<std::byte, std::__1::allocator<std::byte> >::__insert_with_size[abi:nqe220108]<std::__1::_ClassicAlgPolicy, std::__1::_
+ 4.90% libc.so.6 [.] 0x00000000000a34c0 - -
+ 2.74% [kernel.kallsyms] [k] sock_def_readable - -
+ 1.69% [kernel.kallsyms] [k] arch_counter_get_cntvct - -
+ 1.46% [kernel.kallsyms] [k] __pi_clear_page - -
+ 1.29% [kernel.kallsyms] [k] el0_svc - -
+ 1.07% libc.so.6 [.] 0x00000000000a43d8 - -
+ 0.88% libc.so.6 [.] 0x000000000008f2ac - -
+ 0.76% [vdso] [.] __kernel_clock_gettime - -
+ 0.65% libc.so.6 [.] 0x00000000000a34cc - -
+ 0.56% [kernel.kallsyms] [k] __local_bh_enable_ip - -
+ 0.55% pacend [.] pace::task<void> pace::http2::(anonymous namespace)::drive_server<pace::http2::(anonymous namespace)::tunnel_driver<pace::tls::stream::relay_view, true> >(pace::http2::(a
+
+[article-h2-1024-pacend, separate user-space DWARF run, 697 Hz, 4096-byte stack]
+cpu-clock:u samples = 3988
+__insert_with_size leaf = 371
+of those, immediate caller append_sealed = 371

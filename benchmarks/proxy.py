@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import resource
+import shutil
 import signal
 import socket
 import statistics
@@ -191,6 +192,8 @@ def server(args, root, name, backend=None, counts=None, processes=None):
         port = sock.getsockname()[1]
 
     command = server_command(args, root, name, prefix, port, backend)
+    if args.affinity:
+        command = ["taskset", "-c", args.affinity[1 if backend is None else 0], *command]
     process = subprocess.Popen(command, start_new_session=True)
     try:
         deadline = time.monotonic() + 10
@@ -337,7 +340,7 @@ def measure_h2load(args, root, port, path, size, seconds, *, fixed_count=None, p
     if fixed_count and fixed_count < conns * streams:
         raise ValueError("perf request count must cover all concurrent streams")
     output = subprocess.check_output([
-        *prefix, args.h2load, f"-t{threads}", f"-c{conns}", f"-m{streams}",
+        *prefix, *args.client_prefix, args.h2load, f"-t{threads}", f"-c{conns}", f"-m{streams}",
         f"-n{fixed_count}" if fixed_count else f"-D{seconds}s",
         *options, *host_override(args), url,
     ], text=True, timeout=seconds + 10)
@@ -363,7 +366,7 @@ def measure_h2load(args, root, port, path, size, seconds, *, fixed_count=None, p
 def measure_wrk(args, root, port, path, size, seconds):
     url = f"http://{HOST}:{port}{path}"
     run = subprocess.run(
-        [args.wrk, f"-t{args.threads}", f"-c{args.connections}", f"-d{seconds}s",
+        [*args.client_prefix, args.wrk, f"-t{args.threads}", f"-c{args.connections}", f"-d{seconds}s",
          *host_override(args), "-s", root / "summary.lua", url],
         stdout=subprocess.PIPE, text=True, timeout=seconds + 10, check=True,
     )
@@ -402,6 +405,46 @@ def proxy_members(pid):
     if str(pid) not in members or group != pid:
         raise RuntimeError("proxy process group changed")
     return sorted(members)
+
+
+def worker_snapshot(proxy, origin):
+    # Include supervised workers, acceptors and the origin. Thread IDs alone
+    # cannot identify a worker if it restarts between the two snapshots.
+    threads = {}
+    for role, leader in (("proxy", proxy), ("origin", origin)):
+        for pid in proxy_members(leader):
+            for task in Path(f"/proc/{pid}/task").iterdir():
+                start = task.joinpath("stat").read_text().rsplit(")", 1)[1].split()[19]
+                cpu, wait, switches = map(int, task.joinpath("schedstat").read_text().split()[:3])
+                migrations = None
+                # /proc/<tid>/sched requires CONFIG_SCHED_DEBUG.
+                with contextlib.suppress(FileNotFoundError, PermissionError):
+                    sched = task.joinpath("sched").read_text()
+                    field = re.search(r"^se\.nr_migrations\s*:\s*(\d+)", sched, re.MULTILINE)
+                    migrations = int(field[1]) if field else None
+                threads[role, pid, task.name, start] = (cpu, wait, switches, migrations)
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return threads, usage.ru_utime + usage.ru_stime
+
+
+def worker_sample(processes, name, measure, *params):
+    pids = processes[name], processes["origin"]
+    before, client_start = worker_snapshot(*pids)
+    sample = measure(*params)
+    after, client_end = worker_snapshot(*pids)
+    if before.keys() != after.keys():
+        raise RuntimeError(f"{name}: thread set changed during measurement")
+    threads = []
+    for key, (cpu, wait, switches, migrations) in after.items():
+        role, pid, tid, _ = key
+        c, w, s, m = before[key]
+        moved = None if m is None or migrations is None else migrations - m
+        threads.append(dict(role=role, pid=int(pid), tid=int(tid), cpu_ns=cpu - c, wait_ns=wait - w,
+                            switches=switches - s, migrations=moved))
+    for role in ("origin", "proxy"):
+        if not any(t["cpu_ns"] for t in threads if t["role"] == role):
+            raise RuntimeError(f"{name}: no {role} CPU time recorded, check Linux schedstat availability")
+    return sample, dict(threads=threads, client_s=client_end - client_start)
 
 
 def write_sizes(args, root, name, pid, port, kib, path, size):
@@ -506,7 +549,30 @@ def readiness_probe(args, root, name, pid, port, kib, path, size):
         ("ctl_failed", "sys_exit_epoll_ctl", "ret < 0"),
         ("recvfrom", "sys_exit_recvfrom", None),
         ("eagain", "sys_exit_recvfrom", f"ret == -{errno.EAGAIN}"),
+        # PACE checks idle HTTP/1 connections with MSG_PEEK before reuse.
+        # Entry flags and exit results are separate counts, not matched calls.
+        ("peek", "sys_enter_recvfrom", f"flags & {int(socket.MSG_PEEK)}"),
+        # New upstream connections don't need an idle probe. Keep the raw count
+        # so a cold pool can be distinguished from steady-state reuse.
+        ("connect", "sys_enter_connect", None),
     ]
+    # PACE batches concurrent idle probes with poll(..., 0) on Linux epoll.
+    # Some architectures expose only ppoll. Its timeout is a pointer, so don't
+    # report it as a zero-timeout poll or treat a missing tracepoint as zero.
+    for tracefs in (Path("/sys/kernel/tracing"), Path("/sys/kernel/debug/tracing")):
+        syscalls = tracefs / "events/syscalls"
+        try:
+            entries = {entry.name for entry in syscalls.iterdir()}
+        except OSError:
+            continue
+        with contextlib.suppress(OSError):
+            layout = (syscalls / "sys_enter_poll/format").read_text()
+            if "timeout_msecs" in layout:
+                events.append(("poll0", "sys_enter_poll", "timeout_msecs == 0"))
+        for call in ("epoll_wait", "epoll_pwait", "epoll_pwait2", "sendmsg", "sendto"):
+            if "sys_enter_" + call in entries:
+                events.append((call, "sys_enter_" + call, None))
+        break
     raw = root / f"{name}-readiness.stat"
     command = ["perf", "stat", "-p", ",".join(proxy_members(pid)), "-x,", "-o", raw]
     for _, event, condition in events:
@@ -556,7 +622,22 @@ def probe(args, root, name, pid, port, kib, path, size):
     print(f"{prefix}: syscall counts over {requests} requests, CPU samples at load", flush=True)
 
 
+def report_pairs(kib, results):
+    # Compare within each rotation before aggregating. A ratio of independent
+    # medians can pair samples from very different periods of host load.
+    for old, new in (("before", "pacend"), ("pace_before", "pace"), ("lite", "pacend"),
+                     ("lite", "pace"), ("pace", "pacend")):
+        if old not in results or new not in results:
+            continue
+        ratios = [b[0] / a[0] for a, b in zip(results[old], results[new])]
+        wins = sum(r > 1 for r in ratios)
+        print(f"paired {kib} KiB {new}/{old} median req/s change {statistics.median(ratios) - 1:+.2%} "
+              f"wins {wins}/{len(ratios)}", flush=True)
+
+
 def benchmark(args, root):
+    if args.affinity:
+        print("CPU affinity proxy={} origin={} client={}".format(*args.affinity), flush=True)
     if args.pacend_buffering:
         print("proxy_buffering on for pacend only (before remains off)", flush=True)
     if args.h2load:
@@ -577,7 +658,8 @@ def benchmark(args, root):
         # nginx may drop privileges before opening the public payload files.
         root.chmod(0o711)
     with contextlib.ExitStack() as stack:
-        origin = stack.enter_context(server(args, root, "origin"))
+        processes = {}
+        origin = stack.enter_context(server(args, root, "origin", processes=processes))
         names = ["nginx", "pacend"]
         if args.lite_nginx:
             names.append("lite")
@@ -594,8 +676,9 @@ def benchmark(args, root):
                 raise ValueError("--only requires an executable for every selected proxy")
             names = args.only
         counts = dict.fromkeys(names, 0)
-        processes = {}
         ports = {n: stack.enter_context(server(args, root, n, origin, counts, processes)) for n in names}
+        if args.worker_stats:
+            stats = stack.enter_context(args.worker_stats.open("x"))
         if args.perf_dir or args.memory or args.write_sizes or args.readiness:
             if args.memory:
                 print("memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req")
@@ -634,7 +717,11 @@ def benchmark(args, root):
                     port = ports[name]
                     verify(args, port, path, payload, h2_root, proxy=True)
                     try:
-                        sample = measure(args, root, port, path, len(payload), args.seconds if i else args.warmup)
+                        params = args, root, port, path, len(payload), args.seconds if i else args.warmup
+                        if args.worker_stats and i:
+                            sample, cpu = worker_sample(processes, name, measure, *params)
+                        else:
+                            sample = measure(*params)
                         # A failed origin can leave already-established upstream connections alive.
                         # Check that it can still serve a new connection before counting this sample.
                         verify(args, origin, path, payload)
@@ -643,10 +730,17 @@ def benchmark(args, root):
                     counts[name] += sample[2] + 1  # one extra request for the payload check
                     if i:
                         results[name].append(sample[:2])
+                        if args.worker_stats:
+                            record = dict(proxy=name, round=i, size=len(payload), req_s=sample[0],
+                                          p99_ms=sample[1], requests=sample[2], workers=args.workers,
+                                          origin_workers=args.origin_workers, client_threads=args.threads,
+                                          affinity=args.affinity, **cpu)
+                            print(json.dumps(record), file=stats, flush=True)
                         print(f"{kib:>6} {i:7} {name:>8} {sample[0]:12.1f} {sample[1]:11.3f}", flush=True)
             for name in names:
                 rps, p99 = map(statistics.median, zip(*results[name]))
                 print(f"{kib:>6}  median {name:>8} {rps:12.1f} {p99:11.3f}", flush=True)
+            report_pairs(kib, results)
 
 
 def main():
@@ -658,6 +752,8 @@ def main():
     parser.add_argument("--only", nargs="+", choices=["nginx", "pacend", "baseline", "before", "pace", "pace_before", "lite"],
                         help="limit the comparison to selected proxies")
     diagnostics = parser.add_mutually_exclusive_group()
+    diagnostics.add_argument("--worker-stats", type=Path, metavar="JSONL",
+                             help="save Linux thread CPU, run queue wait and client CPU per timed round to a new file")
     diagnostics.add_argument("--perf-dir", type=Path, help="Linux perf diagnostics instead of throughput measurements")
     diagnostics.add_argument("--write-sizes", type=Path, help="Linux perf write size histograms")
     diagnostics.add_argument("--readiness", type=Path, help="Linux perf epoll_ctl operations and recvfrom EAGAIN counts")
@@ -683,6 +779,8 @@ def main():
     parser.add_argument("--sizes", nargs="+", choices="0 64b 1 4 16 64 256 1024 4096".split(),
                         default=["1", "64", "1024"], help="GET response sizes in KiB, or 64b for 64 bytes")
     parser.add_argument("--streams", type=int, default=1, help="concurrent requests per HTTP/2 connection")
+    parser.add_argument("--affinity", nargs=3, metavar=("PROXY", "ORIGIN", "CLIENT"),
+                        help="Linux taskset CPU lists for each role, e.g. --affinity 3 4-7 0-2")
     parser.add_argument("--article", action="store_true", help="use article's h2load GET concurrency per file size")
     parser.add_argument("--pacend-buffering", action="store_true",
                         help="enable proxy_buffering only on pacend, leaving before and other controls unchanged")
@@ -691,6 +789,16 @@ def main():
     for name, default in dict(seconds=5, warmup=2, rounds=3, workers=2, connections=64, threads=4).items():
         parser.add_argument("--" + name, default=default, type=int, help=name)
     args = parser.parse_args()
+    if args.worker_stats and not Path("/proc/self/schedstat").is_file():
+        parser.error("--worker-stats needs Linux /proc with schedstat")
+    args.client_prefix = []
+    if args.affinity:
+        if not shutil.which("taskset"):
+            parser.error("--affinity requires Linux taskset")
+        for cpus in args.affinity:
+            if subprocess.run(["taskset", "-c", cpus, "true"]).returncode:
+                parser.error(f"cannot run on CPU list {cpus}")
+        args.client_prefix = ["taskset", "-c", args.affinity[2]]
     if args.pacend_buffering and args.only and "pacend" not in args.only:
         parser.error("--pacend-buffering requires pacend in --only")
     perf = args.perf_dir or args.write_sizes or args.readiness

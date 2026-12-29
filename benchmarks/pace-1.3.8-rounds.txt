@@ -1,0 +1,217 @@
+[tls138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       8582.7      21.109
+  1024       1     lite       9797.0      22.269
+  1024       1   before       8320.3      21.920
+  1024       2     lite       9816.7      22.192
+  1024       2   before       8023.7      22.734
+  1024       2   pacend       8769.0      22.621
+  1024       3   before       7767.7      22.578
+  1024       3   pacend       8167.7      20.781
+  1024       3     lite       7216.7      54.659
+  1024  median   before       8023.7      22.578
+  1024  median   pacend       8582.7      21.109
+  1024  median     lite       9797.0      22.269
+     1       1     lite     221269.0       5.937
+     1       1   before     207451.0       6.198
+     1       1   pacend     206202.7       6.455
+     1       2   before     201153.7       6.620
+     1       2   pacend     200326.0       6.506
+     1       2     lite     228918.3       6.120
+     1       3   pacend     197944.0       6.511
+     1       3     lite     216709.0       6.723
+     1       3   before     197159.0       5.796
+     1  median   before     201153.7       6.198
+     1  median   pacend     200326.0       6.506
+     1  median     lite     221269.0       6.120
+  4096       1   before        923.3     253.851
+  4096       1   pacend        997.0     169.770
+  4096       1     lite        991.3     194.888
+  4096       2   pacend       1028.3     237.426
+  4096       2     lite        869.7     356.799
+  4096       2   before       1103.3     143.799
+  4096       3     lite       1060.3     195.321
+  4096       3   before        247.0    1266.737
+  4096       3   pacend          1.3    7207.608
+  4096  median   before        923.3     253.851
+  4096  median   pacend        997.0     237.426
+  4096  median     lite        991.3     195.321
+
+[clear138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       2749.7    1013.908
+  1024       1     lite       3380.3     533.152
+  1024       1   before       7444.3      66.788
+  1024       2     lite      16707.0      16.643
+  1024       2   before      11966.3      17.497
+  1024       2   pacend      13834.0      15.454
+  1024       3   before      11158.3      18.924
+  1024       3   pacend       6949.7      51.938
+  1024       3     lite       6313.3     104.400
+  1024  median   before      11158.3      18.924
+  1024  median   pacend       6949.7      51.938
+  1024  median     lite       6313.3     104.400
+     1       1     lite     241974.3       5.582
+     1       1   before     205645.3       6.630
+     1       1   pacend     180814.0       9.078
+     1       2   before     172483.3      10.636
+     1       2   pacend     185082.0       9.240
+     1       2     lite     243711.3       5.466
+     1       3   pacend      89747.3      53.435
+     1       3     lite     142329.7      33.844
+     1       3   before     143823.0      20.747
+     1  median   before     172483.3      10.636
+     1  median   pacend     180814.0       9.240
+     1  median     lite     241974.3       5.582
+
+[mem138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 31768 19.97 54.92 54.92 55.12 55.12 0.0085 417.09
+memory 1024 pacend 23844 19.98 54.88 55.07 55.08 55.08 0.0111 550.24
+memory 1024 lite 21124 5.59 12.42 14.13 10.66 10.66 31.3163 607.84
+memory 1 before 479880 55.12 40.28 40.34 40.34 40.34 0.0007 24.42
+memory 1 pacend 485183 55.08 37.80 37.80 37.82 37.82 0.0004 27.68
+memory 1 lite 1438876 10.66 12.20 12.33 12.06 12.06 0.0103 9.54
+
+[buf138]
+proxy_buffering on for pacend only (before remains off)
+before: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     452208.3       3.004
+     1       1     lite     434043.3       3.341
+     1       1   before     399349.0       3.562
+     1       2     lite     432622.3       3.176
+     1       2   before     396041.7       4.506
+     1       2   pacend     463548.0       3.319
+     1       3   before     394485.0       4.517
+     1       3   pacend     426366.7       3.544
+     1       3     lite     427003.3       3.837
+     1  median   before     396041.7       4.506
+     1  median   pacend     452208.3       3.319
+     1  median     lite     432622.3       3.341
+  1024       1     lite       9880.3      25.615
+  1024       1   before       9017.0      26.055
+  1024       1   pacend       9816.7      22.361
+  1024       2   before       8894.7      22.262
+  1024       2   pacend       9620.3      23.540
+  1024       2     lite       9296.3      26.390
+  1024       3   pacend       9268.0      23.554
+  1024       3     lite       9092.7      24.295
+  1024       3   before       8131.7      24.464
+  1024  median   before       8894.7      24.464
+  1024  median   pacend       9620.3      23.540
+  1024  median     lite       9296.3      25.615
+
+[clean138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend       8380.0      24.605
+  1024       1     lite       9383.5      23.431
+  1024       1   before       7906.5      24.087
+  1024       2     lite       9428.0      24.699
+  1024       2   before       7891.5      21.584
+  1024       2   pacend       8586.5      24.818
+  1024       3   before       7809.5      27.862
+  1024       3   pacend       8133.5      22.021
+  1024       3     lite       9399.5      25.682
+  1024  median   before       7891.5      24.087
+  1024  median   pacend       8380.0      24.605
+  1024  median     lite       9399.5      24.699
+     1       1     lite     426368.5       3.344
+     1       1   before     392137.5       4.185
+     1       1   pacend     388535.5       4.420
+     1       2   before     386005.5       4.403
+     1       2   pacend     402308.5       4.125
+     1       2     lite     421465.5       3.565
+     1       3   pacend     396376.5       3.891
+     1       3     lite     442353.5       2.988
+     1       3   before     399587.5       3.986
+     1  median   before     392137.5       4.185
+     1  median   pacend     396376.5       4.125
+     1  median     lite     426368.5       3.344
+  4096       1   before       2175.0      50.995
+  4096       1   pacend       2306.0      45.513
+  4096       1     lite       2324.5      50.056
+  4096       2   pacend       2260.5      45.284
+  4096       2     lite       2238.5      53.359
+  4096       2   before       2131.5      50.208
+  4096       3     lite       2143.0      50.949
+  4096       3   before       2047.0      46.936
+  4096       3   pacend       2134.0      48.109
+  4096  median   before       2131.5      50.208
+  4096  median   pacend       2260.5      45.513
+  4096  median     lite       2238.5      50.949
+
+[h2c138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   pacend      13838.5      15.782
+  1024       1     lite      16854.5      15.204
+  1024       1   before      11627.0      17.977
+  1024       2     lite      17546.5      16.062
+  1024       2   before      11941.5      16.919
+  1024       2   pacend      14154.0      15.834
+  1024       3   before      11420.5      17.221
+  1024       3   pacend      14071.5      15.454
+  1024       3     lite      16610.0      15.586
+  1024  median   before      11627.0      17.221
+  1024  median   pacend      14071.5      15.782
+  1024  median     lite      16854.5      15.586
+
+[cpu138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+memory 1024 before 23992 20.00 54.95 54.95 55.16 55.16 0.0118 424.31
+memory 1024 pacend 25886 19.85 54.91 54.91 55.12 55.12 0.0118 402.53
+memory 1024 lite 28328 5.60 13.26 15.10 11.38 11.38 28.0774 343.48
+
+[large138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  4096       1   pacend       2150.7      42.164
+  4096       1     lite       2189.7      45.107
+  4096       1   before       2041.3      42.190
+  4096       2     lite       2190.0      43.084
+  4096       2   before       2043.0      41.352
+  4096       2   pacend       2093.7      40.497
+  4096       3   before       2002.0      43.481
+  4096       3   pacend       2107.0      40.771
+  4096       3     lite       2125.3      44.889
+  4096  median   before       2041.3      42.190
+  4096  median   pacend       2107.0      40.771
+  4096  median     lite       2189.7      44.889
+
+[smallclear138]
+before: /tmp/old/build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.7))
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.8))
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 2s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     411918.5       3.819
+     1       1     lite     459939.0       2.750
+     1       1   before     407713.5       4.483
+     1       2     lite     466777.5       2.794
+     1       2   before     415448.0       4.232
+     1       2   pacend     433357.5       3.656
+     1       3   before     412871.5       4.099
+     1       3   pacend     427741.5       3.374
+     1       3     lite     471951.0       2.770
+     1  median   before     412871.5       4.232
+     1  median   pacend     427741.5       3.656
+     1  median     lite     466777.5       2.770

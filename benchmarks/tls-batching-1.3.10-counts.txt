@@ -1,0 +1,354 @@
+PACE 1.3.10, ARM64, 1 MiB TLS · independent diagnostic runs
+hist = official package; pacend=nginx symlink, pace=standalone, lite=lite-nginx
+hist128 = rebuilt standalone; pace_before=64 KiB, pace=128 KiB
+hist96 = rebuilt standalone; pace=96 KiB
+*.counts summaries: proxy client metric count_per_request [(byte_length,total_occurrences), ...]
+cipher_record includes the 5-byte header, outer type 23; would_block means SSL_read <= 0.
+writes: syscall counts on both proxy legs, 4096 requests. Not TCP segment lengths.
+events: proxy round requests read read_EAGAIN epoll_pwait2 epoll_pwait write
+sys, sys128, sys96 use the same role mapping as hist, hist128, hist96. Events measured at the client.
+rss = standalone, mem2 = PACEND relink. PSS totals include tmpfs-backed mappings.
+
+[checksums]
+1e736923ad6004408d22cda4e8cb0e5436f02aad4a9a81801b4477732ff1909c  project/build/linux/arm64/release/pacend
+e5ae4f11f117a80afc970f91ced93397aaaba294287084c023237370c211433b  project/build/linux/arm64/release/pace_proxy
+ce85b672c316c81f58b5f731e0cab8f32263fa70426d3f4c58773438155f8eef  lite_nginx-stock
+37ed4646e4bc551bb1867bb5105f4160048a720de19d71799e25372d9ebacadf  lite/build/example/http_benchmark_backend
+4c05204a565a319c7bb075b8ceceb15a6b55cc5f62b4f1b7a482cc719d53b8c9  stock
+f67a6fd00451f7d1f445e3fc13c261922f683e3d155b0fefb7fc064b129e3869  counted
+f221bb054d3ac52f602f5cff476af18c8444453ab95e95aa0c678acfefe22453  wide
+0f157e3b2b4baf94c2caa7c5ae0d5c64d14916b885fa1c48f4d062246b1d215d  ahead
+b922c91cdf530c0736901ff377a46be5cf840a2a1eef9de05aaf058f418732f6  wideahead
+b2c982ef06ca1296916fbee21ed47dd63f5c89acde409d5d6ac5dd55d6a00394  v64/pacend
+739a8dd8798252b022ff495cc685674f2d3119325692280be9ca2d36fb8f73db  v128/pacend
+
+[exp.sha256]
+1cbe71c484a6a5734e1965504996ab8453784e0a469be47dc6cb4c1976a4eb8a  v64/pace_proxy
+a14b5043aa14e5c387503d02c53400d9395cc65f59ea8c5d34983815db5b488d  v96/pace_proxy
+599d3ba82bda5fa12c40f732c958d7e10c2bdab7f73de58c2b2836efefcad163  v128/pace_proxy
+
+[hist.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.10))
+pace: build/linux/arm64/release/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+lite: /tmp/lite_nginx-stock
+counts pacend stock cipher_record 64.098 [(16406, 262058), (12876, 166), (9346, 37), (1731, 26)]
+counts pacend stock ssl_read 128.148 [(8192, 524441), (4662, 166), (1132, 37), (1709, 26)]
+counts pacend stock data 77.655 [(16384, 127133), (16366, 78893), (12836, 23500), (3521, 7048)]
+counts pacend stock chunk 179.642 [(8192, 225441), (8183, 95453), (9, 79233), (8174, 75653)]
+counts pacend stock bio_read 128.226 [(5, 262576), (16401, 261998), (12871, 166), (141, 47)]
+counts pacend stock would_block 11.171 [(0, 45756)]
+counts pacend wide cipher_record 64.092 [(16406, 262093), (12876, 121), (1731, 20), (11962, 20)]
+counts pacend wide ssl_read 64.084 [(16384, 262093), (12854, 121), (1709, 20), (11940, 20)]
+counts pacend wide data 75.89 [(16384, 126226), (16366, 88416), (12836, 15086), (3521, 5007)]
+counts pacend wide chunk 112.52 [(9, 82474), (16366, 75735), (16375, 74951), (12836, 12955)]
+counts pacend wide bio_read 128.214 [(5, 262554), (16401, 262038), (12871, 121), (141, 34)]
+counts pacend wide would_block 11.154 [(0, 45688)]
+counts pacend ahead cipher_record 64.102 [(16406, 262003), (12876, 130), (11962, 40), (9346, 23)]
+counts pacend ahead ssl_read 128.154 [(8192, 524392), (4662, 130), (3748, 40), (1132, 23)]
+counts pacend ahead data 74.585 [(16384, 125434), (16366, 95344), (12836, 9519), (5020, 3802)]
+counts pacend ahead chunk 174.43 [(8192, 236803), (8183, 105437), (9, 85456), (8174, 80898)]
+counts pacend ahead bio_read 64.127 [(16713, 131218), (16099, 130717), (12569, 128), (5, 48)]
+counts pacend ahead would_block 9.243 [(0, 37859)]
+counts pacend wideahead cipher_record 64.075 [(16406, 262191), (12876, 45), (11962, 27), (31, 16)]
+counts pacend wideahead ssl_read 64.067 [(16384, 262191), (12854, 45), (11940, 27), (9, 16)]
+counts pacend wideahead data 74.032 [(16384, 124973), (16366, 98977), (12836, 6601), (5020, 3858)]
+counts pacend wideahead chunk 109.205 [(9, 86248), (16366, 85833), (16375, 76798), (18, 12789)]
+counts pacend wideahead bio_read 64.108 [(16713, 131173), (16099, 130915), (141, 59), (15958, 59)]
+counts pacend wideahead would_block 11.246 [(0, 46062)]
+/tmp/hist/article-h2-1024-pacend.csv: 69891 successful writes over 4096 requests
+counts pace stock cipher_record 64.104 [(16406, 262020), (12876, 157), (9346, 38), (1731, 24)]
+counts pace stock ssl_read 128.156 [(8192, 524406), (4662, 157), (1132, 38), (1709, 24)]
+counts pace stock data 77.439 [(16384, 127102), (16366, 80005), (12836, 23021), (3521, 6954)]
+counts pace stock chunk 179.364 [(8192, 226091), (8183, 96000), (9, 79761), (8174, 76191)]
+counts pace stock bio_read 128.243 [(5, 262603), (16401, 261943), (12871, 157), (141, 50)]
+counts pace stock would_block 10.706 [(0, 43850)]
+counts pace wide cipher_record 64.097 [(16406, 262040), (12876, 145), (11962, 38), (1731, 24)]
+counts pace wide ssl_read 64.089 [(16384, 262040), (12854, 145), (11940, 38), (1709, 24)]
+counts pace wide data 75.376 [(16384, 125886), (16366, 91177), (12836, 13336), (3521, 4618)]
+counts pace wide chunk 111.727 [(9, 83853), (16366, 78343), (16375, 75841), (18, 11565)]
+counts pace wide bio_read 128.23 [(5, 262574), (16401, 261961), (12871, 145), (11957, 38)]
+counts pace wide would_block 9.666 [(0, 39591)]
+counts pace ahead cipher_record 64.098 [(16406, 262015), (12876, 127), (11962, 38), (11971, 18)]
+counts pace ahead ssl_read 128.148 [(8192, 524395), (4662, 127), (3748, 38), (3757, 18)]
+counts pace ahead data 74.299 [(16384, 125291), (16366, 97176), (12836, 8161), (5020, 3805)]
+counts pace ahead chunk 173.902 [(8192, 238289), (8183, 106291), (9, 86123), (8174, 81140)]
+counts pace ahead bio_read 64.119 [(16713, 131209), (16099, 130735), (12569, 126), (5, 48)]
+counts pace ahead would_block 9.335 [(0, 38236)]
+counts pace wideahead cipher_record 64.093 [(16406, 262061), (12876, 93), (11962, 49), (31, 16)]
+counts pace wideahead ssl_read 64.085 [(16384, 262061), (12854, 93), (11940, 49), (9, 16)]
+counts pace wideahead data 73.839 [(16384, 125081), (16366, 99688), (12836, 6231), (5020, 3853)]
+counts pace wideahead chunk 109.08 [(9, 87097), (16366, 86554), (16375, 77331), (18, 13094)]
+counts pace wideahead bio_read 64.118 [(16713, 131193), (16099, 130783), (12569, 91), (5, 48)]
+counts pace wideahead would_block 10.472 [(0, 42893)]
+/tmp/hist/article-h2-1024-pace.csv: 69932 successful writes over 4096 requests
+counts lite stock cipher_record 66.085 [(16406, 259146), (58, 1652), (94, 1473), (130, 1410)]
+counts lite stock ssl_read 130.185 [(8192, 521763), (36, 1636), (72, 1473), (108, 1410)]
+counts lite stock data 65.398 [(16384, 251096), (14464, 7161), (8108, 4088), (8276, 3160)]
+counts lite stock chunk 192.693 [(8192, 255531), (8183, 9859), (9, 9824), (8174, 9805)]
+counts lite stock bio_read 132.201 [(5, 270718), (16401, 259085), (53, 1652), (89, 1473)]
+counts lite stock would_block 3.045 [(0, 12471)]
+counts lite wide cipher_record 66.337 [(16406, 260968), (58, 2009), (94, 1905), (130, 1679)]
+counts lite wide ssl_read 66.322 [(16384, 260968), (36, 1993), (72, 1905), (108, 1679)]
+counts lite wide data 64.999 [(16384, 258048), (8108, 4088), (8276, 4086), (16331, 8)]
+counts lite wide chunk 128.679 [(9, 9051), (18, 9051), (27, 9051), (16357, 9051)]
+counts lite wide bio_read 132.71 [(5, 271749), (16401, 260887), (53, 2009), (89, 1905)]
+counts lite wide would_block 2.738 [(0, 11215)]
+counts lite ahead cipher_record 66.37 [(16406, 260999), (58, 2045), (94, 2028), (130, 1777)]
+counts lite ahead ssl_read 130.439 [(8192, 523492), (36, 2029), (72, 2028), (108, 1777)]
+counts lite ahead data 64.999 [(16384, 258054), (8108, 4086), (8276, 4086), (53, 4)]
+counts lite ahead chunk 192.733 [(8192, 258091), (9, 9242), (18, 9242), (8165, 9242)]
+counts lite ahead bio_read 65.026 [(16713, 131208), (16099, 124135), (16157, 1669), (16193, 1533)]
+counts lite ahead would_block 2.533 [(0, 10375)]
+counts lite wideahead cipher_record 66.359 [(16406, 261006), (58, 2122), (130, 2031), (94, 1598)]
+counts lite wideahead ssl_read 66.343 [(16384, 261006), (36, 2106), (108, 2031), (72, 1598)]
+counts lite wideahead data 64.998 [(16384, 258056), (8108, 4088), (8276, 4088)]
+counts lite wideahead chunk 128.695 [(9, 9208), (18, 9208), (27, 9208), (16357, 9208)]
+counts lite wideahead bio_read 65.088 [(16713, 131187), (16099, 124400), (16157, 1632), (16229, 1257)]
+counts lite wideahead would_block 2.541 [(0, 10406)]
+/tmp/hist/article-h2-1024-lite.csv: 78381 successful writes over 4096 requests
+
+[hist128.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pace_before: /tmp/v64/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+pace: /tmp/v128/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+counts pace_before stock cipher_record 64.093 [(16406, 262076), (12876, 144), (1731, 24), (31, 16)]
+counts pace_before stock ssl_read 128.14 [(8192, 524447), (4662, 144), (1709, 24), (9, 16)]
+counts pace_before stock data 77.421 [(16384, 127021), (16366, 80141), (12836, 22703), (3521, 6777)]
+counts pace_before stock chunk 179.263 [(8192, 226352), (8183, 96217), (9, 79970), (8174, 76322)]
+counts pace_before stock bio_read 128.22 [(5, 262556), (16401, 262000), (12871, 144), (141, 45)]
+counts pace_before stock would_block 12.549 [(0, 51400)]
+/tmp/hist128/article-h2-1024-pace_before.csv: 69928 successful writes over 4096 requests
+counts pace stock cipher_record 64.365 [(16406, 260480), (12876, 391), (9346, 184), (1731, 53)]
+counts pace stock ssl_read 128.456 [(8192, 523031), (4662, 391), (1132, 184), (1709, 53)]
+counts pace stock data 74.19 [(16384, 132509), (16366, 80343), (12836, 32147), (1700, 3860)]
+counts pace stock chunk 188.099 [(8192, 233586), (8183, 51037), (9, 49815), (8174, 47686)]
+counts pace stock bio_read 128.76 [(5, 263670), (16401, 260419), (12871, 391), (9341, 184)]
+counts pace stock would_block 6.355 [(0, 26029)]
+/tmp/hist128/article-h2-1024-pace.csv: 37633 successful writes over 4096 requests
+
+[hist96.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pace: /tmp/v96/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+counts pace stock cipher_record 64.198 [(16406, 261354), (12876, 453), (9346, 156), (1731, 65)]
+counts pace stock ssl_read 128.287 [(8192, 523895), (4662, 453), (1132, 156), (1709, 65)]
+counts pace stock data 75.439 [(16384, 129723), (16366, 80861), (12836, 26825), (3503, 4200)]
+counts pace stock chunk 184.469 [(8192, 230473), (8183, 69674), (9, 65813), (8174, 62676)]
+counts pace stock bio_read 128.423 [(5, 262988), (16401, 261309), (12871, 453), (9341, 156)]
+counts pace stock would_block 7.45 [(0, 30515)]
+/tmp/hist96/article-h2-1024-pace.csv: 48093 successful writes over 4096 requests
+
+[sys.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pacend: build/linux/arm64/release/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.10))
+pace: build/linux/arm64/release/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+lite: /tmp/lite_nginx-stock
+events pacend 0 8192 1153992 103975 0 90226 7942
+events pacend 1 8192 1150121 100189 0 84051 7897
+events pacend 2 8192 1150885 100941 0 85893 7803
+events pace 0 8192 1156532 106393 0 95841 7813
+events pace 1 8192 1159526 109734 0 93499 8026
+events pace 2 8192 1138788 88200 0 74804 7188
+events lite 0 8192 1111037 29260 0 29389 4261
+events lite 1 8192 1111805 28296 0 28147 3920
+events lite 2 8192 1110025 26600 0 25837 3881
+
+[sys128.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pace_before: /tmp/v64/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+pace: /tmp/v128/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+events pace_before 0 8192 1158957 108875 0 94172 7961
+events pace_before 1 8192 1148896 98874 0 81227 7856
+events pace_before 2 8192 1155445 105623 0 90323 8022
+events pace 0 8192 1106899 52283 0 49841 7457
+events pace 1 8192 1104463 49790 0 44640 7329
+events pace 2 8192 1105074 51537 0 47384 7488
+
+[sys96.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pace: /tmp/v96/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+events pace 0 8192 1123556 72847 0 66711 7823
+events pace 1 8192 1121965 71600 0 64398 7919
+events pace 2 8192 1116084 65303 0 56633 7564
+
+[rss.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+pace_before: /tmp/v64/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+pace: /tmp/v128/pace_proxy (PACE 1.3.10 (port origin_port workers [plain|pool|article [cert key]]))
+lite: /tmp/lite_nginx-stock
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+policy 23543 /tmp/v64/pace_proxy THP_enabled 0
+policy 23548 /tmp/v128/pace_proxy THP_enabled 0
+sample 1798496507.227 1798496511.238 34677 383.2511 79.8800 356.1203 7.08
+memory 1024 pace_before 34677 8.99 21.91 22.43 20.38 20.38 0.1164 383.25
+breakdown 1024 pace_before 15.42 0.16 0.00
+sample 1798496514.287 1798496518.301 36532 375.8349 85.1308 325.7550 7.16
+memory 1024 pace 36532 9.00 22.60 24.88 21.80 21.80 0.1229 375.83
+breakdown 1024 pace 16.11 0.16 0.00
+sample 1798496521.352 1798496525.372 36613 387.5673 92.0438 307.5252 7.17
+memory 1024 lite 36613 5.61 12.70 14.52 9.91 9.91 39.2588 387.57
+breakdown 1024 lite 9.02 0.12 0.00
+
+[mem2.log]
+origin: /tmp/lite/build/example/http_benchmark_backend (http_benchmark_backend)
+before: /tmp/v64/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.10))
+pacend: /tmp/v128/nginx (nginx version: PACEND/0.2.0 (PACE/1.3.10))
+lite: /tmp/lite_nginx-stock
+memory KiB proxy done initial_MiB median_MiB max_MiB after_MiB idle_MiB minflt/req cpu_us/req
+breakdown KiB proxy median_anon_PSS_MiB median_file_PSS_MiB median_anon_huge_RSS_MiB
+policy 24231 /tmp/v64/pacend THP_enabled 0
+policy 24232 /tmp/v64/pacend THP_enabled 0
+policy 24239 /tmp/v128/pacend THP_enabled 0
+policy 24240 /tmp/v128/pacend THP_enabled 0
+sample 1798496628.643 1798496632.660 33389 394.7408 82.6620 359.8287 6.96
+memory 1024 before 33389 10.65 22.83 23.11 22.48 22.48 0.0997 394.74
+breakdown 1024 before 15.28 0.32 0.00
+sample 1798496635.708 1798496639.722 33761 390.0951 85.3055 334.8657 6.82
+memory 1024 pacend 33761 10.67 25.78 26.49 23.50 23.50 0.1447 390.10
+breakdown 1024 pacend 18.22 0.32 0.00
+sample 1798496642.765 1798496646.781 34494 392.8219 91.3202 314.4164 6.86
+memory 1024 lite 34494 5.61 13.49 15.29 11.32 11.32 29.6982 392.82
+breakdown 1024 lite 9.81 0.12 0.00
+
+[test.log]
+HTTPS integration tests passed (HTTP/1.1, HTTP/2, HTTP/3)
+HTTPS integration tests passed (HTTP/1.1, HTTP/2, HTTP/3)
+
+[hist/article-h2-1024-lite.csv]
+total writes 78381
+58 byte writes 1787
+top 10 by count
+sendmsg,65624,64041
+sendmsg,86,4096
+sendmsg,130,1900
+sendmsg,94,1834
+sendmsg,58,1787
+sendmsg,274,880
+sendmsg,57552,229
+sendmsg,49480,159
+sendmsg,62,131
+sendmsg,142,111
+
+[hist/article-h2-1024-pace.csv]
+total writes 69932
+58 byte writes 0
+top 10 by count
+sendto,65624,65277
+sendto,129,4096
+sendto,32812,139
+sendto,62094,41
+sendto,61180,27
+write,8,24
+sendto,28368,21
+sendto,24,16
+sendto,31,16
+sendto,80,16
+
+[hist/article-h2-1024-pacend.csv]
+total writes 69891
+58 byte writes 0
+top 10 by count
+sendto,65624,65342
+sendto,129,4096
+sendto,32812,98
+sendto,62094,38
+write,8,23
+sendto,24,16
+sendto,31,16
+sendto,80,16
+sendto,167,16
+sendto,1281,16
+
+[hist128/article-h2-1024-pace.csv]
+total writes 37633
+58 byte writes 0
+top 10 by count
+sendto,131248,30158
+sendto,129,4096
+sendto,127718,172
+sendto,65624,165
+sendto,32812,119
+sendto,124188,118
+sendto,98436,110
+sendto,94906,93
+sendto,62094,63
+sendto,120667,40
+
+[hist128/article-h2-1024-pace_before.csv]
+total writes 69928
+58 byte writes 0
+top 10 by count
+sendto,65624,65237
+sendto,129,4096
+sendto,32812,110
+sendto,62094,62
+write,8,24
+sendto,29282,18
+sendto,24,16
+sendto,31,16
+sendto,80,16
+sendto,167,16
+
+[hist96/article-h2-1024-pace.csv]
+total writes 48093
+58 byte writes 0
+top 10 by count
+sendto,98436,43168
+sendto,129,4096
+sendto,94906,91
+sendto,65624,73
+sendto,32812,59
+sendto,62094,36
+write,8,20
+sendto,91376,18
+sendto,91385,18
+sendto,24,16
+
+[hist/lite-ahead.stat]
+# started on Mon Dec 28 22:16:20 2026
+
+280365,,syscalls:sys_enter_read,1171173689,100.00,,
+0,,syscalls:sys_enter_recvfrom,1171173689,100.00,,
+0,,syscalls:sys_enter_readv,1171173689,100.00,,
+1911,,syscalls:sys_enter_write,1171173689,100.00,,
+
+[hist/lite-stock.stat]
+# started on Mon Dec 28 22:16:19 2026
+
+553706,,syscalls:sys_enter_read,1243516806,100.00,,
+0,,syscalls:sys_enter_recvfrom,1243516806,100.00,,
+0,,syscalls:sys_enter_readv,1243516806,100.00,,
+1866,,syscalls:sys_enter_write,1243516806,100.00,,
+
+[hist/pace-ahead.stat]
+# started on Mon Dec 28 22:16:14 2026
+
+304025,,syscalls:sys_enter_read,1331371178,100.00,,
+0,,syscalls:sys_enter_recvfrom,1331371178,100.00,,
+0,,syscalls:sys_enter_readv,1331371178,100.00,,
+3736,,syscalls:sys_enter_write,1331371178,100.00,,
+
+[hist/pace-stock.stat]
+# started on Mon Dec 28 22:16:14 2026
+
+564754,,syscalls:sys_enter_read,1382850765,100.00,,
+0,,syscalls:sys_enter_recvfrom,1382850765,100.00,,
+0,,syscalls:sys_enter_readv,1382850765,100.00,,
+3877,,syscalls:sys_enter_write,1382850765,100.00,,
+
+[hist/pacend-ahead.stat]
+# started on Mon Dec 28 22:16:09 2026
+
+307054,,syscalls:sys_enter_read,1312321394,100.00,,
+0,,syscalls:sys_enter_recvfrom,1312321394,100.00,,
+0,,syscalls:sys_enter_readv,1312321394,100.00,,
+3999,,syscalls:sys_enter_write,1312321394,100.00,,
+
+[hist/pacend-stock.stat]
+# started on Mon Dec 28 22:16:09 2026
+
+567994,,syscalls:sys_enter_read,1373895524,100.00,,
+0,,syscalls:sys_enter_recvfrom,1373895524,100.00,,
+0,,syscalls:sys_enter_readv,1373895524,100.00,,
+3907,,syscalls:sys_enter_write,1373895524,100.00,,

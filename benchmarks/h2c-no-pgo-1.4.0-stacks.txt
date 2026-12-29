@@ -1,0 +1,14 @@
+stats 1 Counter({('down', 'del'): 690, ('down', 'add'): 668, ('up', 'add'): 642, ('up', 'del'): 621})
+sampled 1 down del 685 pace:: > pace::io_context::cancel > pace::http::stream_exchange::invoke > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl
+sampled 1 down add 664 pace:: > pace::io_context::implementation::update > pace::io_context::arm > bool pace::io_context::io_awaiter::await_suspend<pace::task<void>::promise_type> > pace::task<void> pace::http2:: > pace::io_context::run_loop
+sampled 1 up add 642 pace:: > pace::io_context::implementation::update > pace::io_context::arm > bool pace::io_context::io_awaiter::await_suspend<pace::task<unsigned long>::promis > pace::task<std::__1::conditional<false, pace::result<unsigned long>, unsigned long > pace::io_context::run_loop
+sampled 1 up del 621 pace:: > pace::io_context::implementation::update > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl > pace::runtime::run_impl
+sampled 1 down add 4 pace:: > pace::io_context::implementation::update > pace::io_context::arm > bool pace::io_context::io_awaiter::await_suspend<pace::task<unsigned long>::promis > pace::task<std::__1::conditional<false, pace::result<unsigned long>, unsigned long > pace::io_context::run_loop
+sampled 1 down del 3 pace:: > pace::io_context::implementation::update > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl > pace::runtime::run_impl
+sampled 1 down del 2 pace:: > pace::socket_completion_access::close > pace::tcp::stream::close_gracefully > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl
+stats 8 Counter({('down', 'del'): 85, ('down', 'add'): 85})
+sampled 8 down del 85 pace:: > pace::io_context::cancel > pace::http::stream_exchange::invoke > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl
+sampled 8 down add 85 pace:: > pace::io_context::implementation::update > pace::io_context::arm > bool pace::io_context::io_awaiter::await_suspend<pace::task<void>::promise_type> > pace::task<void> pace::http2:: > pace::io_context::run_loop
+stats 32 Counter({('down', 'add'): 21, ('down', 'del'): 21})
+sampled 32 down add 21 pace:: > pace::io_context::implementation::update > pace::io_context::arm > bool pace::io_context::io_awaiter::await_suspend<pace::task<void>::promise_type> > pace::task<void> pace::http2:: > pace::io_context::run_loop
+sampled 32 down del 21 pace:: > pace::io_context::cancel > pace::http::stream_exchange::invoke > pace::io_context::run_loop > pace::io_context::run > pace::runtime::run_impl

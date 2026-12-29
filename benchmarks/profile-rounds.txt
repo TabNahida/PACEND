@@ -1,0 +1,512 @@
+[current-h1]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     373164.7       3.815
+     1       1     lite     352339.7       4.650
+     1       1   before     369960.0       4.468
+     1       1    nginx     440191.7       4.560
+     1       2     lite     330017.3       4.655
+     1       2   before     260277.0       4.999
+     1       2    nginx     398518.3       4.493
+     1       2   pacend     290234.0       4.686
+     1       3   before     333654.7       3.766
+     1       3    nginx     450176.0       4.274
+     1       3   pacend     354914.7       3.748
+     1       3     lite     342951.7       4.501
+     1       4    nginx     445189.3       4.373
+     1       4   pacend     347352.0       3.970
+     1       4     lite     337917.7       4.365
+     1       4   before     357353.0       3.799
+     1  median    nginx     442690.5       4.433
+     1  median   pacend     351133.3       3.892
+     1  median     lite     340434.7       4.576
+     1  median   before     345503.8       4.133
+  1024       1     lite      20084.3      15.006
+  1024       1   before       8630.0      20.737
+  1024       1    nginx       7618.7      83.102
+  1024       1   pacend       8273.0      24.679
+  1024       2   before       7748.3      23.568
+  1024       2    nginx       6986.3      88.098
+  1024       2   pacend       8459.0      21.030
+  1024       2     lite      20119.0      15.055
+  1024       3    nginx       7478.3     107.328
+  1024       3   pacend       7910.3      23.844
+  1024       3     lite      19298.0      15.669
+  1024       3   before       8228.0      20.963
+  1024       4   pacend       8511.0      20.756
+  1024       4     lite      19855.0      15.052
+  1024       4   before       8223.3      21.021
+  1024       4    nginx       7396.0      89.659
+  1024  median    nginx       7437.2      88.879
+  1024  median   pacend       8366.0      22.437
+  1024  median     lite      19969.7      15.054
+  1024  median   before       8225.7      20.992
+before CPU (including startup, warm-up, shutdown): 98.853s, 22.325 us/req
+lite CPU (including startup, warm-up, shutdown): 93.818s, 20.070 us/req
+pacend CPU (including startup, warm-up, shutdown): 99.298s, 21.681 us/req
+nginx CPU (including startup, warm-up, shutdown): 94.685s, 16.513 us/req
+
+[current-h2]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     338980.0       3.370
+     1       1     lite     416502.3       2.956
+     1       1   before     342223.0       3.880
+     1       1    nginx     351377.0       3.835
+     1       2     lite     413010.3       3.244
+     1       2   before     348265.0       3.547
+     1       2    nginx     345502.0       2.835
+     1       2   pacend     342901.7       3.675
+     1       3   before     342721.0       3.661
+     1       3    nginx     346094.0       2.455
+     1       3   pacend     346955.7       3.043
+     1       3     lite     403039.3       3.035
+     1       4    nginx     348033.3       2.592
+     1       4   pacend     344254.3       3.246
+     1       4     lite     400363.3       2.856
+     1       4   before     349786.7       3.374
+     1  median    nginx     347063.7       2.713
+     1  median   pacend     343578.0       3.308
+     1  median     lite     408024.8       2.996
+     1  median   before     345493.0       3.604
+  1024       1     lite       9159.3      24.393
+  1024       1   before       6489.3      25.121
+  1024       1    nginx       4293.7     187.785
+  1024       1   pacend       6304.7      25.914
+  1024       2   before       6217.7      26.639
+  1024       2    nginx       3528.7     217.361
+  1024       2   pacend       6013.0      37.019
+  1024       2     lite       8497.3      25.363
+  1024       3    nginx       4296.3     175.660
+  1024       3   pacend       6211.3      26.193
+  1024       3     lite       8892.7      23.554
+  1024       3   before       6183.0      27.016
+  1024       4   pacend       6200.7      27.514
+  1024       4     lite       8801.3      24.666
+  1024       4   before       6300.0      24.970
+  1024       4    nginx       3589.0     146.847
+  1024  median    nginx       3941.3     181.722
+  1024  median   pacend       6206.0      26.854
+  1024  median     lite       8847.0      24.530
+  1024  median   before       6258.8      25.880
+before CPU (including startup, warm-up, shutdown): 94.138s, 20.688 us/req
+lite CPU (including startup, warm-up, shutdown): 91.994s, 17.041 us/req
+pacend CPU (including startup, warm-up, shutdown): 94.352s, 20.839 us/req
+nginx CPU (including startup, warm-up, shutdown): 87.850s, 19.241 us/req
+
+[same-current]
+same-host profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     375833.3       4.262
+     1       1   pacend     447065.3       4.308
+     1       2   pacend     453617.7       3.748
+     1       2   before     369771.3       4.538
+     1       3   before     380857.3       4.128
+     1       3   pacend     445958.7       4.018
+     1       4   pacend     439078.7       4.420
+     1       4   before     379389.3       4.070
+     1  median   pacend     446512.0       4.163
+     1  median   before     377611.3       4.195
+before CPU (including startup, warm-up, shutdown): 46.641s, 9.562 us/req
+pacend CPU (including startup, warm-up, shutdown): 44.375s, 7.675 us/req
+
+[original-current]
+original profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     384739.0       3.498
+     1       1   pacend     440857.0       4.036
+     1       2   pacend     429621.0       4.446
+     1       2   before     368261.3       4.472
+     1       3   before     368736.0       3.948
+     1       3   pacend     441357.3       4.326
+     1       4   pacend     443027.0       4.298
+     1       4   before     369646.7       4.272
+     1  median   pacend     441107.2       4.312
+     1  median   before     369191.3       4.110
+before CPU (including startup, warm-up, shutdown): 47.931s, 9.874 us/req
+pacend CPU (including startup, warm-up, shutdown): 44.372s, 7.778 us/req
+
+[pool-h1]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     494416.7       2.304
+     1       1     pace     483416.3       2.468
+     1       1    nginx     504501.7       2.600
+     1       2     pace     486565.0       2.578
+     1       2    nginx     483181.3       2.850
+     1       2   pacend     486798.3       2.642
+     1       3    nginx     497427.3       2.006
+     1       3   pacend     492007.0       2.750
+     1       3     pace     490900.3       2.799
+     1  median    nginx     497427.3       2.600
+     1  median   pacend     492007.0       2.642
+     1  median     pace     486565.0       2.578
+  1024       1     pace       8994.0      22.514
+  1024       1    nginx       8456.0     101.120
+  1024       1   pacend       8544.0      23.012
+  1024       2    nginx       7671.7      85.084
+  1024       2   pacend       8722.7      22.641
+  1024       2     pace       9267.7      22.208
+  1024       3   pacend       8929.0      22.526
+  1024       3     pace       8929.7      19.728
+  1024       3    nginx       7608.7      92.970
+  1024  median    nginx       7671.7      92.970
+  1024  median   pacend       8722.7      22.641
+  1024  median     pace       8994.0      22.208
+pace CPU (including startup, warm-up, shutdown): 76.570s, 15.485 us/req
+pacend CPU (including startup, warm-up, shutdown): 76.368s, 15.323 us/req
+nginx CPU (including startup, warm-up, shutdown): 74.797s, 14.838 us/req
+
+[pool-h2]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     397548.7       2.569
+     1       1     pace     388091.3       2.663
+     1       1    nginx     364359.0       1.956
+     1       2     pace     383331.3       2.414
+     1       2    nginx     381925.0       1.951
+     1       2   pacend     396744.7       1.937
+     1       3    nginx     379154.3       1.700
+     1       3   pacend     393725.3       1.830
+     1       3     pace     389684.0       2.128
+     1  median    nginx     379154.3       1.951
+     1  median   pacend     396744.7       1.937
+     1  median     pace     388091.3       2.414
+  1024       1     pace       7734.7      22.679
+  1024       1    nginx       4667.3     173.500
+  1024       1   pacend       8220.7      23.574
+  1024       2    nginx       3686.3     246.514
+  1024       2   pacend       7367.7      23.372
+  1024       2     pace       7004.7      24.218
+  1024       3   pacend       7215.7      22.569
+  1024       3     pace       6999.0      23.481
+  1024       3    nginx       3883.7     154.209
+  1024  median    nginx       3883.7     173.500
+  1024  median   pacend       7367.7      23.372
+  1024  median     pace       7004.7      23.481
+pace CPU (including startup, warm-up, shutdown): 74.457s, 18.994 us/req
+pacend CPU (including startup, warm-up, shutdown): 76.202s, 18.974 us/req
+nginx CPU (including startup, warm-up, shutdown): 68.179s, 17.983 us/req
+
+[fixed-ab]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     146681.3      17.952
+     1       1   pacend     193544.7      16.397
+     1       2   pacend     412349.7       3.578
+     1       2   before     369952.7       4.116
+     1       3   before     369779.3       4.153
+     1       3   pacend     419499.3       4.140
+     1  median   pacend     412349.7       4.140
+     1  median   before     369779.3       4.153
+  1024       1   pacend       8680.3      21.698
+  1024       1   before       7436.7      24.627
+  1024       2   before       7820.7      24.833
+  1024       2   pacend       9441.7      20.834
+  1024       3   pacend       8478.7      23.226
+  1024       3   before       7987.0      23.604
+  1024  median   pacend       8680.3      21.698
+  1024  median   before       7820.7      24.627
+before CPU (including startup, warm-up, shutdown): 73.273s, 25.448 us/req
+pacend CPU (including startup, warm-up, shutdown): 70.143s, 21.154 us/req
+
+[fixed-repeat]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 2s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     379835.7       3.989
+     1       1   pacend     454725.7       3.749
+     1       2   pacend     443403.3       4.138
+     1       2   before     373906.3       4.465
+     1       3   before     373710.7       4.114
+     1       3   pacend     440293.3       4.351
+     1       4   pacend     433773.3       4.279
+     1       4   before     378336.0       4.073
+     1  median   pacend     441848.3       4.209
+     1  median   before     376121.2       4.093
+before CPU (including startup, warm-up, shutdown): 51.012s, 9.691 us/req
+pacend CPU (including startup, warm-up, shutdown): 47.427s, 7.671 us/req
+
+[fastread-control]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       8793.7      20.811
+  1024       1   pacend       9781.3      19.291
+  1024       2   pacend       9887.3      19.721
+  1024       2   before       9009.0      19.443
+  1024       3   before       8828.7      20.864
+  1024       3   pacend       9664.0      19.798
+  1024  median   pacend       9781.3      19.721
+  1024  median   before       8828.7      20.811
+before CPU (including startup, warm-up, shutdown): 39.394s, 443.150 us/req
+pacend CPU (including startup, warm-up, shutdown): 39.014s, 404.881 us/req
+
+[growth-fastread]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       9872.3      18.265
+  1024       1   pacend      11034.7      16.060
+  1024       2   pacend      10828.0      15.952
+  1024       2   before       9622.7      18.436
+  1024       3   before       9568.0      18.521
+  1024       3   pacend      10985.3      16.171
+  1024  median   pacend      10985.3      16.060
+  1024  median   before       9622.7      18.436
+before CPU (including startup, warm-up, shutdown): 39.862s, 412.889 us/req
+pacend CPU (including startup, warm-up, shutdown): 39.812s, 367.235 us/req
+
+[reserve-direct]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       9300.3      20.886
+  1024       1   pacend      12270.7      16.268
+  1024       2   pacend      12444.3      16.475
+  1024       2   before       9410.3      19.430
+  1024       3   before       9609.3      19.827
+  1024       3   pacend      12338.3      17.209
+  1024  median   pacend      12338.3      16.475
+  1024  median   before       9410.3      19.827
+before CPU (including startup, warm-up, shutdown): 39.143s, 416.640 us/req
+pacend CPU (including startup, warm-up, shutdown): 38.892s, 318.249 us/req
+
+[native-growth]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1 pace_before       9969.7      19.600
+  1024       1     pace      12127.7      14.814
+  1024       2     pace      12091.7      15.098
+  1024       2 pace_before      10145.0      19.428
+  1024       3 pace_before      10132.3      19.071
+  1024       3     pace      12281.3      15.049
+  1024  median     pace      12127.7      15.049
+  1024  median pace_before      10132.3      19.428
+pace_before CPU (including startup, warm-up, shutdown): 39.324s, 390.898 us/req
+pace CPU (including startup, warm-up, shutdown): 39.560s, 327.012 us/req
+
+[stream-length]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       8231.7      21.204
+  1024       1   pacend      18920.3      15.394
+  1024       2   pacend      19391.0      15.558
+  1024       2   before       7969.3      21.372
+  1024       3   before       7970.0      21.932
+  1024       3   pacend      19344.3      15.061
+  1024       4   pacend      19235.3      14.783
+  1024       4   before       7819.3      22.420
+  1024  median   pacend      19289.8      15.228
+  1024  median   before       7969.7      21.652
+before CPU (including startup, warm-up, shutdown): 51.410s, 492.994 us/req
+pacend CPU (including startup, warm-up, shutdown): 48.565s, 195.146 us/req
+
+[stream-chunked]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 4 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       8233.7      20.886
+  1024       1   pacend      14198.3      16.146
+  1024       2   pacend      13057.3      18.474
+  1024       2   before       7818.0      24.548
+  1024       3   before       7873.7      21.644
+  1024       3   pacend      14830.7      15.906
+  1024       4   pacend      14629.3      15.732
+  1024       4   before       8297.3      20.279
+  1024  median   pacend      14413.8      16.026
+  1024  median   before       8053.7      21.265
+before CPU (including startup, warm-up, shutdown): 51.262s, 488.654 us/req
+pacend CPU (including startup, warm-up, shutdown): 51.872s, 283.836 us/req
+
+[stream-triple]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       7841.0      21.361
+  1024       1     lite      19890.7      14.588
+  1024       1   pacend      19365.7      14.638
+  1024       2     lite      19866.7      14.598
+  1024       2   pacend      19058.3      14.829
+  1024       2   before       8631.7      20.729
+  1024       3   pacend      19194.3      15.054
+  1024       3   before       8396.7      20.283
+  1024       3     lite      19564.0      14.809
+  1024  median   pacend      19194.3      14.829
+  1024  median   before       8396.7      20.729
+  1024  median     lite      19866.7      14.598
+     1       1     lite     350666.7       4.534
+     1       1   pacend     320895.7       4.088
+     1       1   before     365825.3       3.652
+     1       2   pacend     330526.3       3.218
+     1       2   before     364657.0       3.553
+     1       2     lite     355857.0       4.161
+     1       3   before     373336.7       3.157
+     1       3     lite     363900.0       3.546
+     1       3   pacend     339304.7       2.693
+     1  median   pacend     330526.3       3.218
+     1  median   before     365825.3       3.553
+     1  median     lite     355857.0       4.161
+lite CPU (including startup, warm-up, shutdown): 73.726s, 19.585 us/req
+before CPU (including startup, warm-up, shutdown): 77.416s, 20.497 us/req
+pacend CPU (including startup, warm-up, shutdown): 75.645s, 21.756 us/req
+
+[h2chunks]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1   before       7134.0      22.889
+  1024       1   pacend       7285.3      22.731
+  1024       2   pacend       7184.0      22.387
+  1024       2   before       7075.0      23.572
+  1024       3   before       7078.7      23.456
+  1024       3   pacend       7432.0      21.571
+  1024  median   pacend       7285.3      22.387
+  1024  median   before       7078.7      23.456
+before CPU (including startup, warm-up, shutdown): 36.188s, 515.598 us/req
+pacend CPU (including startup, warm-up, shutdown): 35.859s, 496.450 us/req
+
+[native-chunks]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1 pace_before       7495.3      22.493
+  1024       1     pace       7573.0      21.365
+  1024       2     pace       7671.7      21.092
+  1024       2 pace_before       7215.0      22.522
+  1024       3 pace_before       7302.3      22.478
+  1024       3     pace       7716.0      21.040
+  1024  median     pace       7671.7      21.092
+  1024  median pace_before       7302.3      22.493
+pace_before CPU (including startup, warm-up, shutdown): 36.477s, 502.238 us/req
+pace CPU (including startup, warm-up, shutdown): 36.269s, 480.528 us/req
+
+[native-h2c]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (h2c) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+  1024       1 pace_before      12146.0      15.016
+  1024       1     pace      11920.7      14.977
+  1024       2     pace      11849.0      15.825
+  1024       2 pace_before      12008.7      15.345
+  1024       3 pace_before      12021.0      15.299
+  1024       3     pace      12068.0      14.922
+  1024  median     pace      11920.7      14.977
+  1024  median pace_before      12021.0      15.299
+pace_before CPU (including startup, warm-up, shutdown): 37.837s, 317.696 us/req
+pace CPU (including startup, warm-up, shutdown): 37.789s, 319.219 us/req
+
+[h2-small]
+pool profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 4 x 3s per proxy, 2s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1 pace_before     373617.7       2.936
+     1       1     pace     363650.0       3.446
+     1       2     pace     360463.0       3.283
+     1       2 pace_before     355093.3       3.927
+     1       3 pace_before     357047.3       3.668
+     1       3     pace     348182.7       4.429
+     1       4     pace     348029.7       3.675
+     1       4 pace_before     359028.3       3.315
+     1  median     pace     354322.8       3.561
+     1  median pace_before     358037.8       3.491
+pace_before CPU (including startup, warm-up, shutdown): 51.086s, 10.142 us/req
+pace CPU (including startup, warm-up, shutdown): 50.976s, 10.210 us/req
+
+[same-host]
+same-host profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     441532.7       3.178
+     1       1   pacend     493310.3       2.429
+     1       2   pacend     494206.0       2.371
+     1       2   before     438683.3       2.561
+     1       3   before     437205.7       2.511
+     1       3   pacend     477292.3       2.518
+     1  median   pacend     493310.3       2.429
+     1  median   before     438683.3       2.561
+before CPU (including startup, warm-up, shutdown): 39.555s, 9.049 us/req
+pacend CPU (including startup, warm-up, shutdown): 36.831s, 7.568 us/req
+
+[original]
+original profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   before     418462.7       2.596
+     1       1   pacend     469705.7       2.528
+     1       2   pacend     432751.0       3.021
+     1       2   before     428567.0       2.407
+     1       3   before     421662.0       2.643
+     1       3   pacend     492483.3       2.371
+     1  median   pacend     469705.7       2.528
+     1  median   before     421662.0       2.596
+before CPU (including startup, warm-up, shutdown): 39.388s, 9.314 us/req
+pacend CPU (including startup, warm-up, shutdown): 36.498s, 7.914 us/req
+
+[final-h1]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (HTTP/1.1) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     428765.3       2.717
+     1       1     lite     410967.0       2.660
+     1       1   before     426543.0       2.877
+     1       1    nginx     505829.3       2.504
+     1       2     lite     407154.0       2.656
+     1       2   before     429860.7       2.449
+     1       2    nginx     501178.7       2.395
+     1       2   pacend     432704.3       2.783
+     1       3   before     427738.3       2.466
+     1       3    nginx     501129.0       2.453
+     1       3   pacend     429292.0       2.762
+     1       3     lite     407398.7       2.387
+     1  median    nginx     501178.7       2.453
+     1  median   pacend     429292.0       2.762
+     1  median     lite     407398.7       2.656
+     1  median   before     427738.3       2.466
+  1024       1     lite      22032.3      12.626
+  1024       1   before       9631.0      18.161
+  1024       1    nginx       8667.7      78.501
+  1024       1   pacend       8931.7      21.501
+  1024       2   before       9732.3      18.297
+  1024       2    nginx       7702.0      81.163
+  1024       2   pacend       9455.7      18.701
+  1024       2     lite      21807.7      12.815
+  1024       3    nginx       8407.0     109.493
+  1024       3   pacend       9360.3      19.022
+  1024       3     lite      21838.7      12.926
+  1024       3   before       9409.3      19.754
+  1024  median    nginx       8407.0      81.163
+  1024  median   pacend       9360.3      19.022
+  1024  median     lite      21838.7      12.815
+  1024  median   before       9631.0      18.297
+before CPU (including startup, warm-up, shutdown): 80.085s, 18.347 us/req
+lite CPU (including startup, warm-up, shutdown): 75.729s, 17.638 us/req
+pacend CPU (including startup, warm-up, shutdown): 79.505s, 18.133 us/req
+nginx CPU (including startup, warm-up, shutdown): 76.487s, 14.973 us/req
+
+[final-h2]
+article profile, 1 locations, 4 workers, 4 origin workers, 4 h2load (TLS 1.3, h2) threads, article concurrency, 3 x 3s per proxy, 1s warm-up per size
+   KiB   round    proxy        req/s    p99 (ms)
+     1       1   pacend     398245.0       2.177
+     1       1     lite     465765.7       1.829
+     1       1   before     396357.0       2.268
+     1       1    nginx     387045.7       1.394
+     1       2     lite     461434.0       1.877
+     1       2   before     392484.7       2.144
+     1       2    nginx     392777.3       1.653
+     1       2   pacend     401393.7       1.951
+     1       3   before     400310.3       1.709
+     1       3    nginx     391101.0       1.522
+     1       3   pacend     403080.7       1.778
+     1       3     lite     451964.3       1.686
+     1  median    nginx     391101.0       1.522
+     1  median   pacend     401393.7       1.951
+     1  median     lite     461434.0       1.829
+     1  median   before     396357.0       2.144
+  1024       1     lite      10276.0      22.084
+  1024       1   before       8101.7      23.489
+  1024       1    nginx       5149.7     166.231
+  1024       1   pacend       7687.7      20.609
+  1024       2   before       7364.0      22.238
+  1024       2    nginx       4394.7     137.912
+  1024       2   pacend       7592.0      22.044
+  1024       2     lite      10025.7      22.705
+  1024       3    nginx       4997.0     229.463
+  1024       3   pacend       7539.0      21.649
+  1024       3     lite      10056.7      22.251
+  1024       3   before       7196.3      23.299
+  1024  median    nginx       4997.0     166.231
+  1024  median   pacend       7592.0      21.649
+  1024  median     lite      10056.7      22.251
+  1024  median   before       7364.0      23.299
+before CPU (including startup, warm-up, shutdown): 76.594s, 19.073 us/req
+lite CPU (including startup, warm-up, shutdown): 74.273s, 15.936 us/req
+pacend CPU (including startup, warm-up, shutdown): 75.721s, 18.662 us/req
+nginx CPU (including startup, warm-up, shutdown): 70.462s, 17.883 us/req
