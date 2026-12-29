@@ -1,6 +1,8 @@
+<!-- source-hash: 944f0d762e7d -->
+
 # PACEND 网关
 
-[English](README.md) · [从 paced 迁移](MIGRATION.md) · [代理与监控教程](tutorial.zh.md)
+[English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
 
 解包后执行以下命令，访问 http://127.0.0.1:8080/ ，用 Ctrl+C 停机。要试用代理示例，先在本机 9001 和 9002 端口启动源站，将两条命令中的 `static.toml` 换成 `pace.toml`，再用 `curl -H 'Host: localhost' http://127.0.0.1:8080/api/` 访问。
 
@@ -33,7 +35,7 @@
 | `request_timeout_ms` | 300000 | 接收请求的时间上限 |
 | `send_timeout_ms` | 60000 | 写响应时允许无进展的时长 |
 | `drain_timeout_ms` | 30000 | 停机时等待在途请求的时间 |
-| `http3` | false | 需要 `--gateway_profile=full` 和 `[tls]`，在同端口监听 UDP 并通过 Alt-Svc 宣告 h3 |
+| `http3` | false | 需要 `full` 或 `integrated` 构建并配置 `[tls]`，在同端口监听 UDP 并通过 Alt-Svc 宣告 h3 |
 
 下表选项写在对应的 `[[site.proxy]]` 中。连接池与隧道上限按每个 worker、每个上游分别计算。
 
@@ -54,7 +56,7 @@
 | `upstream_ca` | 系统根证书 | TLS 上游的 PEM 信任文件，路径相对配置文件，变更后需重启 |
 | `cache_bytes` | 0 | 当前挂载点共享的响应缓存预算，仅缓存符合条件的公开 GET 响应 |
 
-WebSocket、SSE 和流式上传可直接使用普通代理路由。HTTPS 源站用 `https://`，可指定私有 CA。客户端直连时省略 `trusted_proxies`。同时使用 HTTP/2 和 HTTP/3 时，构建参数为 `--gateway_profile=full`。下面的示例需配合自己的证书文件使用。
+WebSocket、SSE 和流式上传可直接使用普通代理路由。HTTPS 源站用 `https://`，可指定私有 CA。客户端直连时省略 `trusted_proxies`。`full` 和 `integrated` 均可同时使用 HTTP/2 和 HTTP/3。下面的示例需配合自己的证书文件使用。
 
 ```toml
 listen = "127.0.0.1:8443"

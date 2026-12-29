@@ -116,7 +116,7 @@ def package(binary, directory, extra=()):
         stage = Path(work)
         files = {"pacend": binary.read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes()}
         for name in ("pace.toml", "static.toml", "public/index.html", "README.md", "README.zh.md",
-                     "tutorial.md", "tutorial.zh.md", "MIGRATION.md"):
+                     "tutorial.md", "tutorial.zh.md", "MIGRATION.md", "MIGRATION.zh.md"):
             files[name] = (APP / name).read_bytes()
         for name, data in files.items():
             path = stage / name

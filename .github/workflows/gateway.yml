@@ -63,6 +63,7 @@ jobs:
           xmake test
           binary=$(find build/linux -type f -name pacend)
           python -B tests/compat.py "$binary"
+          python -B scripts/check_docs.py --binary "$binary"
           python -B tests/gateway/pacend.py "$binary" --tls --http2 --http3 --aioquic --crypto openssl
       - uses: actions/upload-artifact@v4
         with:

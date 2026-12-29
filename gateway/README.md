@@ -1,6 +1,6 @@
 # PACEND gateway
 
-[中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
+[简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
 
 From an unpacked distribution run the following commands. Open http://127.0.0.1:8080/ and stop with Ctrl+C.
 For the proxy example, start two origins on ports 9001 and 9002, substitute `pace.toml` for `static.toml`
@@ -54,7 +54,7 @@ Explicit byte limits are 1–2147483647. Cache budgets also accept 0, the defaul
 | `request_timeout_ms` | 300000 | Time to receive the request |
 | `send_timeout_ms` | 60000 | Time without progress on a response write |
 | `drain_timeout_ms` | 30000 | Time to finish pending requests on shutdown |
-| `http3` | false | Requires `--gateway_profile=full` and `[tls]`. Also opens UDP on the TCP port and advertises h3 via Alt-Svc. |
+| `http3` | false | Requires `full` or `integrated` with `[tls]`. Also opens UDP on the TCP port and advertises h3 via Alt-Svc. |
 
 Use these settings inside the corresponding `[[site.proxy]]` table. Pool and tunnel capacities
 apply separately to each worker and upstream.
@@ -78,7 +78,7 @@ apply separately to each worker and upstream.
 
 For WebSocket, SSE and streamed uploads, use a normal proxy mount. A TLS upstream can use
 `https://` and an optional private CA. Leave `trusted_proxies` unset when clients connect directly.
-To use both HTTP/2 and HTTP/3, build with `--gateway_profile=full`.
+Both `full` and `integrated` support HTTP/2 and HTTP/3 together.
 For example, use your own certificate files with this configuration.
 
 ```toml

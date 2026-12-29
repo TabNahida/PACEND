@@ -1,4 +1,8 @@
+<!-- source-hash: 014ff97c7af7 -->
+
 # 静态站点、代理和指标
+
+[English](tutorial.md) · [网关手册](README.zh.md)
 
 把下面的内容保存为 `example.toml`。在同一目录创建 `public/index.html`，在 9001 端口运行 HTTP 源站。
 

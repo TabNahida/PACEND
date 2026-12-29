@@ -1,5 +1,7 @@
 # Static files, proxy and metrics
 
+[简体中文](tutorial.zh.md) · [Gateway manual](README.md)
+
 Save this as `example.toml`. Create `public/index.html` next to the configuration and start an HTTP origin on port 9001.
 
 ```toml

@@ -1,0 +1,47 @@
+<!-- source-hash: 6c1143fcd1f3 -->
+
+# 测试改动与维护文档
+
+[English](README.md) · [文档目录](../README.zh.md)
+
+## 集成构建
+
+使用[集成构建](../reference/build.zh.md)，开启 Lua 和 `--nginx_compat=y`。将 `bin` 改为当前平台实际输出目录。测试需要绑定回环端口。
+
+```sh
+bin=build/linux/x86_64/release
+xmake build -y
+xmake test
+python3 tests/integration.py "$bin/pacend"
+python3 tests/files.py "$bin/pacend"
+python3 tests/fastcgi.py "$bin/pacend"
+python3 tests/compat.py "$bin/pacend"
+python3 tests/directives.py "$bin/pacend"
+python3 tests/gateway/pacend.py "$bin/pacend" --tls --http2 --http3
+python3 -B tests/test_gateway_package.py
+python3 scripts/check_docs.py --binary "$bin/pacend"
+```
+
+- 关闭 Lua 时给 `integration.py` 加 `--no-lua`。已有 Nginx 安装时可给 `directives.py` 加 `--stock-prefix /path/to/prefix`。它复制原配置和资源，先校验再换用回环临时端口测试。
+- 协议测试需要链接 OpenSSL 的 Python、aioquic 和支持 HTTP/2、HTTP/3 的 curl。解包测试见[网关工作流](../../.github/workflows/gateway.yml)。
+
+```sh
+python3 tests/tls.py "$bin/pacend" --curl /path/to/curl
+python3 tests/gateway/pacend.py "$bin/pacend" --tls --http2 --http3 --aioquic --curl /path/to/curl
+```
+
+## 维护两种语言
+
+每篇英文 `.md` 配一篇 `.zh.md`。标题层级与围栏代码示例应保持一致。除语言切换和原始测试报告外，链接指向同语种页面。在 [mkdocs.yml](../../mkdocs.yml) 同步更新导航。
+
+完成翻译核对后运行 `python3 scripts/check_docs.py --stamp`，把英文版 Git 对象 ID 的前缀写入译文。使用 Python 3.11 或更新版本，在仓库根目录执行以下检查。
+
+```sh
+python3 scripts/check_docs.py
+python3 -m venv build/docs-venv
+build/docs-venv/bin/python -m pip install -r docs/requirements.txt
+build/docs-venv/bin/mkdocs build --strict
+build/docs-venv/bin/mkdocs serve
+```
+
+静态站点输出到 `build/site`。打开 `http://127.0.0.1:8000/` 检查两种语言。网关页面也会随独立包分发，解压后链接仍应可用。

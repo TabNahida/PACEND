@@ -37,6 +37,9 @@ class GatewayPackage(unittest.TestCase):
             with tarfile.open(archive, "r:gz") as package:
                 manifest = json.load(package.extractfile(folder + "/manifest.json"))
                 self.assertEqual(manifest["build"], self.base)
+                for page in ("README", "tutorial", "MIGRATION"):
+                    for suffix in (".md", ".zh.md"):
+                        self.assertIn(page + suffix, manifest["sha256"])
                 self.assertIn("public/index.html", manifest["sha256"])
                 self.assertIn("licenses/glaze.txt", manifest["sha256"])
                 self.assertIn("licenses/zlib.txt", manifest["sha256"])

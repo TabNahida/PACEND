@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 235" width="1120" height="235" role="img" aria-labelledby="title desc">
+  <title id="title">PACEND</title>
+  <desc id="desc">nginx.conf and pace.toml feed one PACE HTTP server over HTTP/1.1, HTTP/2 and HTTP/3.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#091d30"/><stop offset="1" stop-color="#093d44"/></linearGradient>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="1" fill="#75e7cf" opacity=".18"/></pattern>
+  </defs>
+  <rect width="1120" height="235" rx="22" fill="url(#sky)"/>
+  <rect x="426" y="13" width="678" height="211" rx="16" fill="url(#grid)"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="48" y="126" fill="#f4fcff" font-size="82" letter-spacing="-3" font-weight="800">PACE<tspan fill="#65e4c7">ND</tspan></text>
+    <text x="54" y="172" fill="#b9dbdf" font-size="20" letter-spacing="2">C++23   /   Linux   /   macOS</text>
+  </g>
+  <g fill="none" stroke="#64dec0" stroke-width="2">
+    <path d="M626 77H663Q676 77 676 90V144Q676 158 663 158H626M676 117H740M838 117H941M892 117V71Q892 58 905 58H941M892 117V163Q892 176 905 176H941"/>
+    <g fill="#0c303b" stroke="#64dec0"><rect x="462" y="53" width="164" height="48" rx="10"/><rect x="462" y="134" width="164" height="48" rx="10"/></g>
+    <g fill="#ffcf79" stroke="none"><circle cx="676" cy="117" r="5"/><circle cx="892" cy="117" r="5"/><circle cx="941" cy="58" r="4"/><circle cx="941" cy="117" r="4"/><circle cx="941" cy="176" r="4"/></g>
+    <rect x="740" y="85" width="98" height="64" rx="13" fill="#65e4c7"/>
+  </g>
+  <g fill="#effffa" font-family="monospace" font-size="20" text-anchor="middle">
+    <text x="544" y="84">nginx.conf</text><text x="544" y="165">pace.toml</text>
+    <text x="789" y="125" fill="#09313c" font-size="24" font-weight="bold">PACE</text>
+    <text x="1016" y="65">HTTP/1.1</text><text x="1004" y="124">HTTP/2</text><text x="1004" y="183">HTTP/3</text>
+  </g>
+</svg>
