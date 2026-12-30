@@ -147,7 +147,7 @@ class GatewayPackage(unittest.TestCase):
                     bundle.dependencies(Path("pacend"))
 
     def test_windows_standalone_zip(self):
-        pe = "  8664 machine (x64)\n    KERNEL32.dll\n    WS2_32.dll\n"
+        pe = "  8664 machine (x64)\n    KERNEL32.dll\n    WS2_32.dll\n    API-MS-Win-Core-Synch-l1-2-0.dll\n"
         with tempfile.TemporaryDirectory() as work, mock.patch.object(bundle.platform, "system", return_value="Windows"), \
                 mock.patch.object(bundle, "inspect", return_value=self.base), \
                 mock.patch.object(bundle, "output", return_value=pe) as dumpbin:
@@ -163,9 +163,11 @@ class GatewayPackage(unittest.TestCase):
                 self.assertEqual(package.read(archive.stem + "/paced.exe"), b"exe")
                 self.assertNotIn("paced.service", manifest["sha256"])
                 self.assertIn("paced.exe", manifest["sha256"])
+                self.assertIn("api-ms-win-core-synch-l1-2-0.dll", manifest["target"]["libraries"])
                 with self.assertRaises(ValueError):
                     bundle.check_runtime(manifest["target"], "integrated")
-            for meta in (pe.replace("8664", "AA64"), pe + "  VCRUNTIME140.dll\n", pe + "  libssl-3-x64.dll\n"):
+            for meta in (pe.replace("8664", "AA64"), pe + "  VCRUNTIME140.dll\n", pe + "  libssl-3-x64.dll\n",
+                         pe + "  api-ms-win-core-unknown-l1-2-0.dll\n"):
                 dumpbin.return_value = meta
                 with self.assertRaises(ValueError):
                     bundle.dependencies(binary)

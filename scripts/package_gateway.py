@@ -70,7 +70,8 @@ def dependencies(binary):
         if not re.search(r"^\s*8664 machine \(x64\)", meta, re.M | re.I):
             raise ValueError("expected an x64 Windows executable")
         libraries = sorted(set(re.findall(r"^\s*([\w.-]+\.dll)\s*$", meta.lower(), re.M)))
-        allowed = {"advapi32.dll", "bcrypt.dll", "crypt32.dll", "dnsapi.dll", "iphlpapi.dll", "kernel32.dll",
+        allowed = {"advapi32.dll", "api-ms-win-core-synch-l1-2-0.dll", "bcrypt.dll", "crypt32.dll",
+                   "dnsapi.dll", "iphlpapi.dll", "kernel32.dll",
                    "mswsock.dll", "ncrypt.dll", "ntdll.dll", "ole32.dll", "secur32.dll", "shell32.dll",
                    "user32.dll", "userenv.dll", "ws2_32.dll"}
         if "kernel32.dll" not in libraries or not set(libraries) <= allowed:
