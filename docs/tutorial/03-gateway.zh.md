@@ -1,71 +1,72 @@
-<!-- source-hash: 99ef19e3d4d6 -->
+<!-- source-hash: c71d92b77e2b -->
 
-# 03 · 运行 TOML 网关
+# PACED 第一课 · 启动站点，验证主机匹配
 
-[English](03-gateway.md) · [文档目录](../README.zh.md)
+[English](03-gateway.md) · [PACED](../paced/README.zh.md)
 
-集成版和两种独立网关都可以完成本节。以下命令从源码根目录执行。如果使用解压后的发行包，把 `xmake run pacend` 换成 集成版的 `./pacend` 或独立版的 `./paced`，并去掉示例路径里的 `gateway/`。
+两种 PACED 安装包都可以跟做。你将看到为什么请求同一地址会分别得到 200 和 404。准备两个终端、curl 和[解压后的安装包](../paced/README.zh.md)。先停止之前占用 8080 端口的示例。
 
-## 运行示例站点
+## 1. 读懂示例
 
-```sh
-xmake run pacend --features
-xmake run pacend check -c "$PWD/gateway/static.toml"
-xmake run pacend run -c "$PWD/gateway/static.toml"
-```
-
-访问 `http://127.0.0.1:8080/`。页面来自 [static.toml](../../gateway/static.toml) 同目录下的 `public/index.html`。使用列表外的 Host 会得到 404。继续前先停止这个站点。
-
-## 加入源站与指标
-
-准备一个空目录，把以下内容保存为其中的 `example.toml`。随后在该目录创建本地页面和源站页面，再启动源站。
+在程序旁找到 [static.toml](../../gateway/static.toml)，配置如下。
 
 ```toml
 listen = "127.0.0.1:8080"
 workers = 1
-drain_timeout_ms = 5000
-
-[observability]
-listen = "127.0.0.1:9090"
-access_log = "access.jsonl"
 
 [[site]]
-hosts = ["localhost"]
+hosts = ["localhost", "127.0.0.1"]
 
 [[site.files]]
 prefix = "/"
 directory = "public"
-
-[[site.proxy]]
-prefix = "/api"
-strip_prefix = true
-upstreams = ["http://127.0.0.1:9001"]
 ```
+
+- `listen` 决定监听地址。`workers` 写在第一个表之前。本节在 Windows 等所有系统上都保持为 1。
+- `[[site]]` 匹配 HTTP 的 Host 请求头。数字地址和域名可以选中同一站点。
+- `[[site.files]]` 把 `/` 映射到 TOML 文件旁的 `public` 目录。访问 `/` 会读取 `public/index.html`。
+
+## 2. 启动网关
+
+在终端 A 执行对应平台的命令。如果已经按[源码构建步骤](../paced/README.zh.md)启动服务，直接进入第 3 步。使用集成包时，下面的 `./paced` 换成 `./pacend`。
+
+**Linux、macOS 和 FreeBSD**
 
 ```sh
-mkdir public origin
-printf 'local\n' > public/index.html
-printf 'upstream\n' > origin/index.html
-python3 -m http.server 9001 --bind 127.0.0.1 --directory origin
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
-在项目根目录的另一个终端，用 `example.toml` 的绝对路径执行校验和启动命令。
+**Windows PowerShell**
+
+```powershell
+.\paced.exe --features
+.\paced.exe check -c static.toml
+.\paced.exe run -c static.toml
+```
+
+先看 JSON 中的 `gateway_only`。PACED 为 `true`，集成版为 `false`。两种独立包都有 `http1`，完整版还有 `tls`、`http2`、`http3` 和 `dns`。看到 `configuration OK` 后再启动。校验会检查配置中的目录，但不会占用端口。
+
+## 3. 只改 Host 请求头
+
+在终端 B 发送两个请求。PowerShell 中使用 `curl.exe`，避免调用 `curl` 别名。
 
 ```sh
-config=/absolute/path/to/example.toml
-xmake run pacend check -c "$config"
-xmake run pacend run -c "$config"
+curl -i http://127.0.0.1:8080/
+curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
 ```
 
-在第三个终端验证网关。
+第一个请求返回 200 和随包 HTML。第二个请求返回 404，因为 `other.invalid` 不在 `hosts` 中。两次连接都到达同一网关，测试域名无需配置 DNS。
+
+## 4. 添加新主机名
+
+按 Ctrl+C 停止网关。在同一目录将 `static.toml` 复制为 `local.toml`。把副本中的主机名一行改成 `hosts = ["localhost", "127.0.0.1", "other.invalid"]`。对 `local.toml` 重复第 2 步的 `check` 和 `run`，然后在终端 B 重试。
 
 ```sh
-curl -fsS -H 'Host: localhost' http://127.0.0.1:8080/
-curl -fsS -H 'Host: localhost' http://127.0.0.1:8080/api/index.html
-curl -fsS http://127.0.0.1:9090/healthz
-curl -fsS http://127.0.0.1:9090/metrics | grep paced_requests_total
+curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
 ```
 
-依次应得到 `local`、`upstream`、`ok` 和计数。停掉源站后重试第二、三条请求。代理请求失败，但 `/healthz` 仍返回成功。停止网关后，在配置文件旁查看 `access.jsonl`。管理端口的健康检查只能说明网关正在服务，不能证明上游可用。
+这次应返回 200。如果 `check` 失败，确认 `local.toml` 还在 `public` 目录旁边。进入下一课前请停止网关。
 
-[TOML 完整配置](../../gateway/README.zh.md) · [运维指南](../guides/operations.zh.md)
+**下一课** · [配置代理，读取指标并排查 502](../../gateway/tutorial.zh.md) · [TOML 配置参考](../../gateway/README.zh.md)

@@ -7,8 +7,10 @@
 | Started with | SIGHUP | Configuration change |
 |---|---|---|
 | `pacend -c FILE` | Reload certificates | Restart the foreground service |
-| `pacend run -c FILE` | Reload certificates | Check TOML and restart |
+| `paced run -c FILE` or `pacend run -c FILE` | Reload certificates | Check TOML and restart |
 | `pacend --nginx` or `nginx` | Start a new serving generation | Check and send `-s reload` |
+
+Signals in the table apply to Unix. On Windows, press Ctrl+C to stop PACED, validate with `.\paced.exe check -c static.toml` and restart with `run`.
 
 Send SIGHUP only to a TLS-enabled gateway. A build without TLS can exit on this signal.
 
@@ -33,4 +35,4 @@ The TOML gateway uses JSONL. Confirm `LogsDirectory` ownership when running the 
 
 Keep administrative endpoints on loopback or restrict access. In [the sample](../../conf/nginx.conf), `/status` uses `pacend_status`. `workers` counts threads, `requests` counts observed requests, `active` is a gauge, and `accepted` and `rejected` are connection counters. QUIC has `quic_active` and `quic_accepted`. A replacement process starts with fresh counters.
 
-For TOML, see the [metric dictionary](../../gateway/README.md) and [probe tutorial](../tutorial/03-gateway.md). Probe an actual upstream route in addition to checking gateway health.
+For TOML, see the [metric dictionary](../../gateway/README.md) and [probe tutorial](../../gateway/tutorial.md). Probe an actual upstream route in addition to checking gateway health.

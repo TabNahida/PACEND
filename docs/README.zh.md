@@ -1,28 +1,32 @@
-<!-- source-hash: 499f94786fab -->
+<!-- source-hash: 32504d1c55e7 -->
 
-# PACEND 文档
+# PACEND 与 PACED 文档
 
-[English](README.md) · [项目首页](../README.zh.md)
+[English](README.md) · [项目主页](../README.zh.md) · [下载安装包](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2)
 
-先确认手里的配置格式。集成版能读取 Nginx 配置和 TOML，独立网关只读取 TOML。[命令行参考](reference/cli.zh.md)说明了可执行文件名和子命令如何选择解析器。
+按已有配置选择程序。两者都使用 [PACE](https://pace.tab.homes/zh/) 的 HTTP 协议栈，可以独立安装。
 
-## 跟着示例动手
+| | [PACEND · Nginx 兼容服务器](pacend/README.zh.md) | [PACED · TOML 网关](paced/README.zh.md) |
+|---|---|---|
+| 适合场景 | 已有 `nginx.conf`、LuaJIT 脚本或 Nginx 服务控制命令 | 用 TOML 配置站点、代理或带 Prometheus 指标的网关 |
+| 安装包 | `pacend-…-integrated` | `paced-…-full` 或 `paced-…-minimal` |
+| 校验示例 | `./pacend -t -c conf/nginx.conf` | `./paced check -c static.toml` |
+| 平台 | Linux、macOS、FreeBSD | Linux、macOS、FreeBSD、Windows x64 |
+| 第一课 | [启动站点，修改路由](tutorial/01-first-site.zh.md) | [启动站点，验证 Host 匹配](tutorial/03-gateway.zh.md) |
+| 第二课 | [追踪转发前后的路径变化](tutorial/02-proxy.zh.md) | [配置代理，排查 502](../gateway/tutorial.zh.md) |
 
-| 教程 | 验证目标 |
-|---|---|
-| [01 · 启动本地站点](tutorial/01-first-site.zh.md) | 静态页面、健康检查和 JSON 状态 |
-| [02 · 跟踪代理请求](tutorial/02-proxy.zh.md) | 路径替换、查询参数和 `map` |
-| [03 · 运行 TOML 网关](tutorial/03-gateway.zh.md) | 静态站点、真实源站和独立监控端口 |
+已有 PACEND 时，可用 `./pacend check` 和 `./pacend run` 跟做 PACED 教程。两者共用同一份 TOML。两个示例站点都监听 `127.0.0.1:8080`，切换前请先停止当前服务。
 
 ## 按任务查找
 
-| 目标 | 相关文档 |
-|---|---|
-| 保留原有服务布局 | [从 Nginx 迁移](migration/nginx.zh.md) · [从 paced 迁移](../gateway/MIGRATION.zh.md) |
-| 部署站点 | [静态文件与 FastCGI](guides/files.zh.md) · [TLS 与 HTTP/3](guides/tls.zh.md) · [Lua](guides/lua.zh.md) |
-| 运维运行中的服务 | [日志、指标与信号](guides/operations.zh.md) · [故障排查](diagnostics/README.zh.md) |
-| 查选项和配置项 | [构建](reference/build.zh.md) · [命令行](reference/cli.zh.md) · [Nginx](reference/nginx.zh.md) · [TOML](../gateway/README.zh.md) |
-| 理解运行开销 | [架构](explanation/architecture.zh.md) · [缓冲与缓存](reference/proxy.zh.md) · [性能](performance/README.zh.md) |
-| 参与开发 | [运行测试、编写双语文档](contributing/README.zh.md) |
+| 任务 | PACEND | PACED |
+|---|---|---|
+| 迁移现有服务 | [从 Nginx 迁移](migration/nginx.zh.md) | [从 PACE 自带的 paced 迁移](../gateway/MIGRATION.zh.md) |
+| 查配置项 | [Nginx 指令](reference/nginx.zh.md) · [代理与缓存](reference/proxy.zh.md) | [TOML 字段、限制与指标](../gateway/README.zh.md) |
+| 运行站点 | [静态文件与 FastCGI](guides/files.zh.md) · [TLS 与 HTTP/3](guides/tls.zh.md) · [Lua](guides/lua.zh.md) | [静态站点](tutorial/03-gateway.zh.md) · [代理与监控](../gateway/tutorial.zh.md) |
 
-除非特别说明，命令都在项目根目录运行。多个示例会复用回环端口，开始下一节前请先停止上一个服务。
+## 通用资料
+
+- [构建选项与平台要求](reference/build.zh.md) · [命令行与路径解析](reference/cli.zh.md)
+- [日志、指标与信号](guides/operations.zh.md) · [故障排查](diagnostics/README.zh.md)
+- [架构](explanation/architecture.zh.md) · [性能实测](performance/README.zh.md) · [测试与贡献](contributing/README.zh.md)

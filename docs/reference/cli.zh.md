@@ -1,4 +1,4 @@
-<!-- source-hash: 01f22575900c -->
+<!-- source-hash: f0161ee95273 -->
 
 # 命令行与路径解析
 
@@ -37,15 +37,15 @@ pacend -p "$PWD/conf" -c nginx.conf
 
 ## TOML 命令
 
-TOML 独立版的程序名是 `paced`。解压后将本节命令中的 `pacend` 换成 `./paced`，并去掉示例路径里的 `gateway/`。
+以下命令从 PACED 解压目录执行。Windows 使用 `.\paced.exe`，PACEND 集成包使用 `./pacend`。在源码仓库中，示例配置位于 `gateway/`。
 
 ```sh
-pacend --version
-pacend --features
-pacend check -c gateway/pace.toml
-pacend run -c gateway/pace.toml
+./paced --version
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
 TOML 内部的路径相对配置文件解析。`check` 检查目录、证书和编译能力，不连接上游、打开日志或绑定端口。`run` 前台启动。成功返回 0，配置或运行失败返回 1，网关命令格式错误返回 2。
 
-`--features` 输出 JSON。`version` 是 PACEND 版本，`pace_version` 是链接的库版本，`gateway_only` 表明是否为独立版，`crypto` 和 `features` 描述网关能力。集成版是否支持 Lua 可用 `-v` 检查。
+`--features` 输出 JSON。`version` 是应用版本，`pace_version` 是链接的库版本，`gateway_only` 表明是否为独立版，`crypto` 和 `features` 描述网关能力。集成版是否支持 Lua 可用 `-v` 检查。

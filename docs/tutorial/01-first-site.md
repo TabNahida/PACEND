@@ -1,31 +1,26 @@
-# 01 · Serve a local site
+# PACEND 1 · Serve a page and change a route
 
-[简体中文](01-first-site.zh.md) · [Documentation](../README.md)
+[简体中文](01-first-site.zh.md) · [PACEND](../pacend/README.md)
 
-You will serve a file and inspect a JSON status response. Start in the repository root with Git, xmake 3.0+ and a C++23 toolchain. The example uses an unprivileged loopback port.
+Use two terminals and curl. You will run the bundled site, check where its files come from and write a route of your own. Everything stays on loopback and uses unprivileged ports.
 
-## Build once
+## 1. Check the configuration and start the server
 
-```sh
-xmake f -y -m release --nginx_compat=y
-xmake build -y pacend
-xmake run pacend -v
-```
-
-Expect `pacend/0.1.0-alpha.2` and `PACE/1.4.1`. With the default Lua build you will also see `LuaJIT`. An old package recipe can cause a missing version error. [Refresh the package repository](../reference/build.md) before changing the requested version.
-
-## Validate before listening
+In terminal A, enter the [unpacked integrated archive](../pacend/README.md). If you already started the source build, skip to step 2.
 
 ```sh
-xmake run pacend -t -c "$PWD/conf/nginx.conf"
-xmake run pacend -c "$PWD/conf/nginx.conf"
+./pacend -v
+./pacend -t -c conf/nginx.conf
+./pacend -c conf/nginx.conf
 ```
 
-The first command should print `test is successful`. Only the second tries to bind. Open [the config](../../conf/nginx.conf). The two exact locations return health and status. The prefix location uses `root html` relative to the configuration directory, so `/` reads [conf/html/index.html](../../conf/html/index.html).
+The version line identifies PACEND, PACE and LuaJIT. The v0.1.0-alpha.2 package links PACE 1.4.1. The current source tree selects PACE 1.5.0-alpha.1.
 
-## Verify and change one thing
+Wait for `test is successful` from `-t` before starting the server. Only the last command binds the port. If it reports an address conflict, stop the other sample using port 8080 or change the `listen` port in a copy of [conf/nginx.conf](../../conf/nginx.conf) next to the original. Use that file and port throughout step 2.
 
-From a second terminal, run these probes. Expect an HTML heading, `ok` and a JSON object with `"workers":2`. Counters change on each visit.
+## 2. Match each response to the configuration
+
+In terminal B, send three requests.
 
 ```sh
 curl -fsS http://127.0.0.1:8080/
@@ -33,7 +28,17 @@ curl -fsS http://127.0.0.1:8080/health
 curl -fsS http://127.0.0.1:8080/status
 ```
 
-Stop with Ctrl+C. Save the following complete file as `local.conf` in an empty directory. Pass its absolute path to both commands above. Request `/health` on port 8088 and look for `ready`. Change `return` to `retun` and repeat `-t` to see a file and line diagnostic.
+| Request | Expected result | Why |
+|---|---|---|
+| `/` | HTML containing `<h1>PACEND</h1>` | `root html` resolves beside the configuration, and `index index.html` selects [the page](../../conf/html/index.html). |
+| `/health` | `ok` | An exact location returns a literal string. |
+| `/status` | JSON with `"workers":2` | `pacend_status` reads live counters. Repeat the request and watch `requests` increase. |
+
+Press Ctrl+C in terminal A. The attached server drains requests and exits.
+
+## 3. Try an exact match
+
+Save the complete configuration below as `local.conf` in the same working directory as your executable. The original sample stays intact.
 
 ```nginx
 events {}
@@ -48,4 +53,23 @@ http {
 }
 ```
 
-**Next** · [Trace a proxied request](02-proxy.md) · [Troubleshooting](../diagnostics/README.md)
+In A, start only if the check succeeds.
+
+```sh
+./pacend -t -c local.conf && ./pacend -c local.conf
+```
+
+In B, compare two paths that differ by a trailing slash.
+
+```sh
+curl -i http://127.0.0.1:8088/health
+curl -i http://127.0.0.1:8088/health/
+```
+
+The first request returns 200 and `ready`. The second returns 404 because `location = /health` requires an exact path.
+
+## 4. Diagnose a failed check
+
+Stop the server with Ctrl+C. In `local.conf` change `return` to `retun` and run `./pacend -t -c local.conf`. Use the file and line number in the diagnostic to restore `return`, then check again. You can validate as often as needed without listening on port 8088.
+
+**Next** · [Trace a reverse proxy](02-proxy.md) · [Troubleshooting](../diagnostics/README.md)

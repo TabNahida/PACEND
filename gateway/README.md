@@ -1,8 +1,8 @@
-# PACEND gateway
+# PACED · TOML gateway reference
 
 [简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
 
-On Windows x64, unzip the package and run `.\paced.exe` from PowerShell. Choose full (default) or minimal. **Both Windows builds support one worker only.** Set `workers = 1` at the top level of the TOML file or omit it. Higher values fail configuration validation. See [PACE #154](https://github.com/TabNahida/PACE/issues/154).
+On Windows x64, choose full (default) or minimal. Unzip the package and check `pace_version` with `.\paced.exe --features` in PowerShell. The v0.1.0-alpha.2 archives use PACE 1.4.1 and require `workers = 1` on Windows. Builds with PACE 1.5.0-alpha.1 support multiple TCP workers. The first worker accepts connections and can hand them to a less loaded worker before the first I/O. Automatic HTTP/3 stays on the first worker on Windows. See [PACE #154](https://github.com/TabNahida/PACE/issues/154).
 
 On Unix the standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
 
@@ -26,7 +26,7 @@ Use `python3 scripts/package_gateway.py PATH_TO_BINARY` for a standalone archive
 
 - Set `listen` to one numeric address and port, such as `127.0.0.1:8080` or `[::1]:8080`.
   Ports range from 1 to 65535. Wildcards may listen on both IPv4 and IPv6.
-  `workers` defaults to 1 (1–256 on Unix). Windows requires 1 because the PACE 1.4.1 multi-worker listener uses `SO_REUSEPORT`. `max_requests_per_connection` defaults to 1000 (1–10000000)
+  `workers` defaults to 1 (range 1–256). Keep the default with the older Windows packages. `max_requests_per_connection` defaults to 1000 (1–10000000)
   and applies to each HTTP/1, HTTP/2 or HTTP/3 connection.
 - Each `[[site]]` needs a nonempty array of `hosts` and at least one route. Use exact names,
   IP addresses or patterns like `*.example.com`, without ports. Unmatched hosts reach an

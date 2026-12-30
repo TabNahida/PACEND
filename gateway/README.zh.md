@@ -1,10 +1,10 @@
-<!-- source-hash: 662b18204263 -->
+<!-- source-hash: c139e3fae79a -->
 
-# PACEND 网关
+# PACED · TOML 网关配置参考
 
 [English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
 
-Windows x64 提供 full（默认）和 minimal 两种 ZIP，解压后在 PowerShell 中运行 `.\paced.exe`。**Windows 两种构建均只支持单 worker。** 在 TOML 顶层设置 `workers = 1` 或省略此项。设置更大的值将无法通过配置校验。详见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。
+Windows x64 提供 full（默认）和 minimal 两种 ZIP。解压后在 PowerShell 中运行 `.\paced.exe --features`，查看 `pace_version`。v0.1.0-alpha.2 发行包使用 PACE 1.4.1，Windows 只支持 `workers = 1`。使用 PACE 1.5.0-alpha.1 构建的版本支持 Windows TCP 多 worker。首个 worker 接受新连接，可在首次读写前转交给负载较轻的 worker。Windows 上 HTTP/3 自动模式仍由首个 worker 处理。详见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。
 
 Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
 
@@ -21,7 +21,7 @@ Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./
 
 ## 配置规则
 
-- 顶层 `listen` 必填，支持单个数字地址和端口，如 `127.0.0.1:8080` 或 `[::1]:8080`。端口范围为 1–65535。通配地址可能同时开放 IPv4 和 IPv6。可选 `workers` 默认 1，Unix 范围为 1–256。PACE 1.4.1 的多 worker 监听依赖 `SO_REUSEPORT`，Windows 只支持 1。`max_requests_per_connection` 默认 1000，范围 1–10000000，对每个 HTTP/1、HTTP/2 或 HTTP/3 连接分别生效。
+- 顶层 `listen` 必填，支持单个数字地址和端口，如 `127.0.0.1:8080` 或 `[::1]:8080`。端口范围为 1–65535。通配地址可能同时开放 IPv4 和 IPv6。可选 `workers` 默认 1，范围为 1–256。使用旧版 Windows 包时保留默认值。`max_requests_per_connection` 默认 1000，范围 1–10000000，对每个 HTTP/1、HTTP/2 或 HTTP/3 连接分别生效。
 - 每个 `[[site]]` 都需要非空的 `hosts` 字符串数组和至少一个路由。支持精确主机名、IP 和 `*.example.com`。主机名不写端口。未匹配时使用空的默认站点，普通请求返回 404。TLS 证书不覆盖请求主机时可能先返回 421。
 - `[[site.proxy]]` 需要 `prefix` 和非空的 `upstreams` URL 数组。按完整路径段匹配，最长前缀优先。`strip_prefix` 默认 false，`balance` 默认 `round_robin`，可选 `least_connections`。每个 worker 对每个上游的 `max_connections` 默认 64，范围 1–1000000。空闲池上限默认为 16 与该值中的较小值。`timeout_ms` 默认 30000，范围 1–86400000，限制缓冲交换或流式响应头。响应缓存默认关闭。
 - `[[site.files]]` 需要 `prefix` 和 `directory`。只挂载可公开的小文件目录。程序同步读取文件，默认单文件上限 8 MiB。所有相对路径以配置文件目录为基准。

@@ -34,7 +34,7 @@ A literal `proxy_set_header Host api.example:8443` sets the upstream Host or HTT
 | Omitted setting | These fixed-size responses keep buffering. A truncated origin can still produce 502 before commitment. |
 | `proxy_buffering on`, `proxy_request_buffering on`, caching, gzip, `proxy_intercept_errors`, access rules or `try_files` | Buffered handling. The Nginx proxy response limit remains 8 MiB. |
 
-The direct path needs cleartext HTTP/1.1 on both sides, a GET without a body, status 200 and Content-Length of at least 128 KiB. PACE 1.4.1 reads at most 64 KiB per iteration and writes before reading again. A timeout or truncation after a 200 closes the connection. Check actual body length as well as status.
+The direct path needs cleartext HTTP/1.1 on both sides, a GET without a body, status 200 and Content-Length of at least 128 KiB. PACE 1.5.0-alpha.1 uses a default `relay_window` of 64 KiB and writes before reading again. A timeout or truncation after a 200 closes the connection. Check actual body length as well as status.
 
 With no URI on `proxy_pass` and no request rewrite, simple literal `add_header` and combined access logs can stay on this path. Dynamic headers, `always`, changing Content-Type or Date, `proxy_hide_header`, `expires` and logs reading `$sent_http_*` can require full buffering. Adding a field named by the upstream Connection header can fail with 500 before commitment.
 

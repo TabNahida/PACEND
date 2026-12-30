@@ -2,15 +2,15 @@
 
 [简体中文](build.zh.md) · [Documentation](../README.md)
 
-Use Git, xmake 3.0+ and a C++23 compiler and standard library. Run these commands from the project root. The [build definition](../../xmake.lua) selects PACE 1.4.1 through [TabNahida/repo-xmake](https://github.com/TabNahida/repo-xmake). Glaze 9.1.0 handles TOML and JSON in PACEND.
+Use Git, xmake 3.0+ and a C++23 compiler and standard library. Run these commands from the project root. The [build definition](../../xmake.lua) selects PACE 1.5.0-alpha.1 through [TabNahida/repo-xmake](https://github.com/TabNahida/repo-xmake). Glaze 9.1.0 handles TOML and JSON in PACEND.
 
 ## Platform coverage
 
 [CI](../../.github/workflows/gateway.yml) builds all three profiles on Linux and macOS (x86_64 and arm64) and FreeBSD 14.5 (amd64). Windows x64 builds the standalone profiles only. All 17 packages are available in [v0.1.0-alpha.2](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2).
 
-FreeBSD uses [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.md) with kqueue and builds LuaJIT with GNU Make. Install `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` and xmake. Run `bash scripts/build_release.sh integrated build/release-bin` for the server. FreeBSD archives use tar.gz and omit systemd units.
+FreeBSD uses [PACE](https://github.com/TabNahida/PACE/blob/v1.5.0-alpha.1/docs/reference/platform-support.md) with kqueue and builds LuaJIT with GNU Make. Install `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` and xmake. Run `bash scripts/build_release.sh integrated build/release-bin` for the server. FreeBSD archives use tar.gz and omit systemd units.
 
-Windows uses PACE's native sockets and console events. In an x64 MSVC developer shell run `xmake f -y -m release --gateway_profile=full`, then `xmake -y`. Replace `full` with `minimal` for HTTP/1.1 only. Windows defaults to full and requires `workers = 1`. After extracting the ZIP, use `.\paced.exe check -c static.toml` and `.\paced.exe run -c static.toml`. Stop with Ctrl+C. The integrated server still depends on POSIX process and file operations.
+Windows uses PACE's native sockets and console events. In an x64 MSVC developer shell run `xmake f -y -m release --gateway_profile=full`, then `xmake -y`. Replace `full` with `minimal` for HTTP/1.1 only. Windows defaults to full. Source builds support multiple TCP workers and keep automatic HTTP/3 on the first worker. Published v0.1.0-alpha.2 ZIPs still use PACE 1.4.1 and require `workers = 1` on Windows. After extracting the ZIP, use `.\paced.exe check -c static.toml` and `.\paced.exe run -c static.toml`. Stop with Ctrl+C. The integrated server still depends on POSIX process and file operations.
 
 ## Choose a binary
 
@@ -18,7 +18,7 @@ The `integrated` profile produces `pacend`. Both `full` and `minimal` produce `p
 
 | `--gateway_profile` | Configuration | Protocols |
 |---|---|---|
-| `integrated` (default) | Nginx and TOML, optional Nginx CLI | HTTP/1.1, HTTP/2, HTTP/3, TLS, DNS |
+| `integrated` (Unix default) | Nginx and TOML, optional Nginx CLI | HTTP/1.1, HTTP/2, HTTP/3, TLS, DNS |
 | `minimal` | TOML only, numeric origins | HTTP/1.1 |
 | `full` | TOML only | HTTP/1.1, HTTP/2, HTTP/3, TLS, DNS |
 

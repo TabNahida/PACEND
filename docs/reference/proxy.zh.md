@@ -1,4 +1,4 @@
-<!-- source-hash: b2d7db663840 -->
+<!-- source-hash: b419287c887b -->
 
 # 代理路由、缓冲与缓存
 
@@ -36,7 +36,7 @@ upstream backend {
 | 未配置该指令 | 这类定长响应仍缓冲，源站截断时有机会在发出响应前返回 502。 |
 | `proxy_buffering on`、`proxy_request_buffering on`、代理缓存、gzip、`proxy_intercept_errors`、访问规则或 `try_files` | 采用缓冲路径，Nginx 配置入口的代理响应上限仍为 8 MiB。 |
 
-直接路径要求两端均为明文 HTTP/1.1、无正文 GET、状态码 200 且 Content-Length 至少 128 KiB。PACE 1.4.1 每次最多读 64 KiB，写完再读。如果已发送 200 后才超时或截断，就会关闭连接。请同时检查响应码和实际正文长度。
+直接路径要求两端均为明文 HTTP/1.1、无正文 GET、状态码 200 且 Content-Length 至少 128 KiB。PACE 1.5.0-alpha.1 的默认 `relay_window` 为 64 KiB，写完再读。如果已发送 200 后才超时或截断，就会关闭连接。请同时检查响应码和实际正文长度。
 
 `proxy_pass` 无 URI 且无需重写请求时，普通固定值 `add_header` 和 combined 日志可以保留直接转发。动态头、`always`、修改 Content-Type 或 Date、`proxy_hide_header`、`expires` 和读取 `$sent_http_*` 的日志可能需要完整缓冲。若新增字段被上游 Connection 列为逐跳字段，可能在提交响应前返回 500。
 

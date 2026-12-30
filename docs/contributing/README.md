@@ -39,10 +39,11 @@ python3 scripts/check_docs.py
 python3 -m venv build/docs-venv
 build/docs-venv/bin/python -m pip install -r docs/requirements.txt
 build/docs-venv/bin/mkdocs build --strict
+build/docs-venv/bin/python scripts/check_site.py build/site
 build/docs-venv/bin/mkdocs serve
 ```
 
-The generated site goes to `build/site`. Check both languages at `http://127.0.0.1:8000/`. The gateway pages also ship inside the standalone archives, so keep their links usable after extraction.
+The generated site goes to `build/site`. `check_site.py` verifies the product pages in both languages, canonical URLs, internal links and language switches. Check both languages at `http://127.0.0.1:8000/`. The gateway pages also ship inside the standalone archives, so keep their links usable after extraction.
 
 ## Collect release assets
 

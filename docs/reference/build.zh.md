@@ -1,18 +1,18 @@
-<!-- source-hash: f0d908ba19a2 -->
+<!-- source-hash: 8b5555087b73 -->
 
 # 构建选项与依赖
 
 [English](build.md) · [文档目录](../README.zh.md)
 
-准备 Git、xmake 3.0+ 和 C++23 编译器及标准库。以下命令在项目根目录执行。[构建文件](../../xmake.lua)通过 [TabNahida/repo-xmake](https://github.com/TabNahida/repo-xmake) 引入 PACE 1.4.1。PACEND 使用 Glaze 9.1.0 解析 TOML 和 JSON。
+准备 Git、xmake 3.0+ 和 C++23 编译器及标准库。以下命令在项目根目录执行。[构建文件](../../xmake.lua)通过 [TabNahida/repo-xmake](https://github.com/TabNahida/repo-xmake) 引入 PACE 1.5.0-alpha.1。PACEND 使用 Glaze 9.1.0 解析 TOML 和 JSON。
 
 ## 平台范围
 
 [CI](../../.github/workflows/gateway.yml) 为 Linux、macOS（x86_64 和 arm64）以及 FreeBSD 14.5（amd64）构建三个版本。Windows x64 仅构建两个独立版。[v0.1.0-alpha.2](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) 提供全部 17 个安装包。
 
-FreeBSD 复用 [PACE](https://github.com/TabNahida/PACE/blob/v1.4.1/docs/reference/platform-support.zh.md) 的 kqueue 后端，用 GNU Make 构建 LuaJIT。安装 `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` 和 xmake。运行 `bash scripts/build_release.sh integrated build/release-bin` 构建集成版。FreeBSD 使用 tar.gz 归档，不附带 systemd 单元。
+FreeBSD 复用 [PACE](https://github.com/TabNahida/PACE/blob/v1.5.0-alpha.1/docs/reference/platform-support.zh.md) 的 kqueue 后端，用 GNU Make 构建 LuaJIT。安装 `bash git python3 pkgconf gmake cmake ninja curl unzip gsed perl5` 和 xmake。运行 `bash scripts/build_release.sh integrated build/release-bin` 构建集成版。FreeBSD 使用 tar.gz 归档，不附带 systemd 单元。
 
-Windows 复用 PACE 的原生套接字和控制台事件。在 x64 MSVC 开发者终端依次运行 `xmake f -y -m release --gateway_profile=full` 和 `xmake -y`。只需 HTTP/1.1 时把 `full` 改为 `minimal`。Windows 默认构建 full，只支持 `workers = 1`。解压 ZIP 后，执行 `.\paced.exe check -c static.toml` 和 `.\paced.exe run -c static.toml`，用 Ctrl+C 停机。集成版仍依赖 POSIX 进程和文件接口。
+Windows 复用 PACE 的原生套接字和控制台事件。在 x64 MSVC 开发者终端依次运行 `xmake f -y -m release --gateway_profile=full` 和 `xmake -y`。只需 HTTP/1.1 时把 `full` 改为 `minimal`。Windows 默认构建 full。源码版支持多个 TCP worker，HTTP/3 自动模式只用首个 worker。已发布的 v0.1.0-alpha.2 ZIP 仍使用 PACE 1.4.1，Windows 只能用 `workers = 1`。解压 ZIP 后，执行 `.\paced.exe check -c static.toml` 和 `.\paced.exe run -c static.toml`，用 Ctrl+C 停机。集成版仍依赖 POSIX 进程和文件接口。
 
 ## 选择产物
 
@@ -20,7 +20,7 @@ Windows 复用 PACE 的原生套接字和控制台事件。在 x64 MSVC 开发�
 
 | `--gateway_profile` | 配置入口 | 协议 |
 |---|---|---|
-| `integrated`（默认） | Nginx 和 TOML，可选 Nginx 命令行 | HTTP/1.1、HTTP/2、HTTP/3、TLS、DNS |
+| `integrated`（Unix 默认） | Nginx 和 TOML，可选 Nginx 命令行 | HTTP/1.1、HTTP/2、HTTP/3、TLS、DNS |
 | `minimal` | 仅 TOML，源站用数字地址 | HTTP/1.1 |
 | `full` | 仅 TOML | HTTP/1.1、HTTP/2、HTTP/3、TLS、DNS |
 

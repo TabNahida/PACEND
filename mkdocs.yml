@@ -1,4 +1,6 @@
-site_name: PACEND
+site_name: PACEND & PACED
+site_url: https://pacend.tab.homes/
+site_description: Run a PACEND server with Nginx configuration or a PACED gateway with TOML.
 site_dir: build/site
 repo_url: https://github.com/TabNahida/PACEND
 repo_name: TabNahida/PACEND
@@ -9,8 +11,13 @@ theme:
   name: material
   features:
     - navigation.tabs
+    - navigation.sections
     - navigation.indexes
+    - navigation.top
     - navigation.footer
+    - search.suggest
+    - search.highlight
+    - toc.follow
     - content.code.copy
   palette:
     - scheme: default
@@ -30,6 +37,8 @@ plugins:
   - i18n:
       docs_structure: suffix
       fallback_to_default: false
+      reconfigure_material: true
+      reconfigure_search: true
       languages:
         - locale: en
           name: English
@@ -39,27 +48,26 @@ plugins:
           name: 简体中文
           build: true
           nav_translations:
-            Documentation: 文档目录
+            Home: 首页
             Tutorials: 教程
             First site: 第一个站点
-            Reverse proxy: 反向代理
-            TOML gateway: TOML 网关
+            Trace a reverse proxy: 追踪反向代理
             Guides: 操作指南
             Files and FastCGI: 静态文件与 FastCGI
             TLS and HTTP/3: TLS 与 HTTP/3
-            Operations: 运维
-            Troubleshooting: 故障排查
-            Reference: 参考
-            Build: 构建
-            CLI: 命令行
             Nginx directives: Nginx 指令
             Proxy and cache: 代理与缓存
-            Migration: 迁移
             From Nginx: 从 Nginx 迁移
-            From paced: 从 paced 迁移
-            Gateway: 网关
-            Packaged tutorial: 发行包教程
-            Internals: 实现与开发
+            First TOML site: 第一个 TOML 站点
+            Proxy and metrics: 代理与监控
+            TOML reference: TOML 配置参考
+            From paced 1.4.1: 从 paced 1.4.1 迁移
+            Build and operations: 构建与运维
+            Build: 构建
+            CLI: 命令行
+            Operations: 运维
+            Troubleshooting: 故障排查
+            Development: 开发
             Architecture: 架构
             Performance: 性能
             Contributing: 参与开发
@@ -72,29 +80,32 @@ markdown_extensions:
   - toc:
       permalink: true
 nav:
-  - Documentation: README.md
-  - Tutorials:
-      - First site: tutorial/01-first-site.md
-      - Reverse proxy: tutorial/02-proxy.md
-      - TOML gateway: tutorial/03-gateway.md
-  - Guides:
-      - Files and FastCGI: guides/files.md
-      - Lua: guides/lua.md
-      - TLS and HTTP/3: guides/tls.md
-      - Operations: guides/operations.md
-      - Troubleshooting: diagnostics/README.md
-  - Reference:
-      - Build: reference/build.md
-      - CLI: reference/cli.md
+  - Home: README.md
+  - PACEND:
+      - pacend/README.md
+      - Tutorials:
+          - First site: tutorial/01-first-site.md
+          - Trace a reverse proxy: tutorial/02-proxy.md
+      - Guides:
+          - Files and FastCGI: guides/files.md
+          - Lua: guides/lua.md
+          - TLS and HTTP/3: guides/tls.md
       - Nginx directives: reference/nginx.md
       - Proxy and cache: reference/proxy.md
-  - Gateway:
-      - gateway/README.md
-      - Packaged tutorial: gateway/tutorial.md
-  - Migration:
       - From Nginx: migration/nginx.md
-      - From paced: gateway/MIGRATION.md
-  - Internals:
+  - PACED:
+      - paced/README.md
+      - Tutorials:
+          - First TOML site: tutorial/03-gateway.md
+          - Proxy and metrics: gateway/tutorial.md
+      - TOML reference: gateway/README.md
+      - From paced 1.4.1: gateway/MIGRATION.md
+  - Build and operations:
+      - Build: reference/build.md
+      - CLI: reference/cli.md
+      - Operations: guides/operations.md
+      - Troubleshooting: diagnostics/README.md
+  - Development:
       - Architecture: explanation/architecture.md
       - Performance: performance/README.md
       - Contributing: contributing/README.md

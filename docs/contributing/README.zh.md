@@ -1,4 +1,4 @@
-<!-- source-hash: 32b7d613839f -->
+<!-- source-hash: d652a7411ae8 -->
 
 # 测试改动与维护文档
 
@@ -41,10 +41,11 @@ python3 scripts/check_docs.py
 python3 -m venv build/docs-venv
 build/docs-venv/bin/python -m pip install -r docs/requirements.txt
 build/docs-venv/bin/mkdocs build --strict
+build/docs-venv/bin/python scripts/check_site.py build/site
 build/docs-venv/bin/mkdocs serve
 ```
 
-静态站点输出到 `build/site`。打开 `http://127.0.0.1:8000/` 检查两种语言。网关页面也会随独立包分发，解压后链接仍应可用。
+静态站点输出到 `build/site`。`check_site.py` 检查两个程序的中英文入口、规范网址、站内链接和语言切换。打开 `http://127.0.0.1:8000/` 检查两种语言。网关页面也会随独立包分发，解压后链接仍应可用。
 
 ## 收集发布附件
 

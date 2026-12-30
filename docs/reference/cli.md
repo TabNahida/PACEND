@@ -35,15 +35,15 @@ Build with `--nginx_compat=y` and invoke the binary as `nginx`, `openresty` or `
 
 ## TOML commands
 
-The standalone gateway executable is `paced`. Inside its extracted directory, replace `pacend` with `./paced` in this section and omit `gateway/` from sample paths.
+Run these commands from the extracted PACED directory. On Windows use `.\paced.exe`. In an integrated archive use `./pacend`. In a source checkout the examples live under `gateway/`.
 
 ```sh
-pacend --version
-pacend --features
-pacend check -c gateway/pace.toml
-pacend run -c gateway/pace.toml
+./paced --version
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
 Paths inside TOML resolve next to the file. `check` validates directories, certificates and compiled capabilities without connecting to origins, opening logs or binding. `run` starts in the foreground. Exit codes are 0 on success, 1 on configuration or runtime failure, 2 on invalid gateway command syntax.
 
-`--features` returns JSON. `version` is PACEND, `pace_version` is the linked library, `gateway_only` distinguishes standalone builds, and `crypto` and `features` describe gateway capabilities. Check Lua with `-v` on an integrated build.
+`--features` returns JSON. `version` identifies the application release, `pace_version` is the linked library, `gateway_only` distinguishes standalone builds, and `crypto` and `features` describe gateway capabilities. Check Lua with `-v` on an integrated build.

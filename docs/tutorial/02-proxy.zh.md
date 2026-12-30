@@ -1,12 +1,18 @@
-<!-- source-hash: ea4591f043d8 -->
+<!-- source-hash: 7b7f8347b39b -->
 
-# 02 · 跟踪代理请求
+# PACEND 第二课 · 追踪反向代理
 
-[English](02-proxy.md) · [文档目录](../README.zh.md)
+[English](02-proxy.md) · [PACEND](../pacend/README.zh.md) · [上一课](01-first-site.zh.md)
 
-在一个进程里开两个监听端口。8082 接收外部请求，8083 回显源站实际收到的方法和 URI。这样无需另写应用就能看到路径替换结果。
+路径里的 `/api/` 前缀去哪了？用一个 PACEND 进程监听两个端口。8082 接收客户端请求，8083 充当源站，回显实际收到的方法、路径和查询参数。
 
-## 保存为 proxy.conf
+```text
+GET /api/items?id=7  →  127.0.0.1:8082  →  127.0.0.1:8083  →  GET /v1/items?id=7
+```
+
+## 1. 配置两个监听端口
+
+停止第一课启动的服务。在 `pacend` 旁将以下完整配置保存为 `proxy.conf`。
 
 ```nginx
 worker_processes 1;
@@ -36,14 +42,21 @@ http {
 }
 ```
 
-`map` 是 `http` 块里的变量映射表。这里用请求方法决定 `$kind` 的值，GET 和 HEAD 对应 `read`，其他方法走 `default` 得到 `write`。随后 `add_header` 把值写入响应头。源站由 `proxy_pass` 选择。
+跟踪请求时重点看三处。
+
+- `upstream backend` 给 8083 上的源站起了一个名字。
+- `proxy_pass http://backend/v1/` 将匹配到的 `/api/` 前缀替换为 `/v1/`，保留查询参数。
+- `map` 是 `http` 块里的变量映射表。这里根据请求方法计算 `$kind`，GET 和 HEAD 对应 `read`，其他方法走 `default` 得到 `write`。`add_header` 将结果写入响应头。
+
+在终端 A 校验并启动代理。
 
 ```sh
-xmake run pacend -t -c "$PWD/proxy.conf"
-xmake run pacend -c "$PWD/proxy.conf"
+./pacend -t -c proxy.conf && ./pacend -c proxy.conf
 ```
 
-## 对照两端的响应
+## 2. 对照两端的响应
+
+在终端 B 发送请求。第三条直接访问源站。
 
 ```sh
 curl -i 'http://127.0.0.1:8082/api/items?id=7'
@@ -57,6 +70,10 @@ curl -i 'http://127.0.0.1:8083/api/items?id=7'
 | POST 经 8082 | `write` | `POST /v1/items?id=7` |
 | GET 直连 8083 | 无 | `GET /api/items?id=7` |
 
-停机，将 `proxy_pass http://backend/v1/;` 改为 `proxy_pass http://backend;` 后重启。此时源站会收到 `/api/items?id=7`。前一种写法用指定 URI 替换匹配到的前缀，后一种写法在这个例子中保留原路径。
+## 3. 保留原路径
 
-**下一步** · [运行 TOML 网关](03-gateway.zh.md) · [代理行为](../reference/proxy.zh.md)
+按 Ctrl+C 停止 PACEND。将 `proxy_pass http://backend/v1/;` 改为 `proxy_pass http://backend;`，用第 1 步的命令重新启动，再发送第一条 GET。此时源站收到的是 `/api/items?id=7`。请求方法没变，所以仍能看到 `X-Request-Kind: read`。
+
+若代理返回 502，试试直接访问 8083。直连也失败就先检查进程和监听端口。直连正常则核对 `upstream` 与源站 `listen` 的端口是否一致。停止进程即可释放两个端口。
+
+[代理与缓存](../reference/proxy.zh.md) · [TLS 与 HTTP/3](../guides/tls.zh.md) · [Lua 处理请求](../guides/lua.zh.md)

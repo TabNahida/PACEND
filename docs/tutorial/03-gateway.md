@@ -1,69 +1,70 @@
-# 03 · Run a TOML gateway
+# PACED 1 · Serve a site and match a host
 
-[简体中文](03-gateway.zh.md) · [Documentation](../README.md)
+[简体中文](03-gateway.zh.md) · [PACED](../paced/README.md)
 
-Use an integrated build or either standalone gateway. In a source checkout, run the commands below. In an unpacked distribution, use `./pacend` (integrated) or `./paced` (standalone) in place of `xmake run pacend` and remove `gateway/` from the sample paths.
+Start here with either PACED profile. You will see how two requests to the same address can return 200 and 404. Use two terminals, curl and an [extracted archive](../paced/README.md). Stop anything you started on port 8080 in previous lessons.
 
-## Serve the sample
+## 1. Read the sample
 
-```sh
-xmake run pacend --features
-xmake run pacend check -c "$PWD/gateway/static.toml"
-xmake run pacend run -c "$PWD/gateway/static.toml"
-```
-
-Request `http://127.0.0.1:8080/`. The page comes from `public/index.html` beside [static.toml](../../gateway/static.toml). A request with an unlisted Host returns 404. Stop this server before continuing.
-
-## Add an origin and metrics
-
-Create an empty working directory. Save the following as `example.toml` there. In the same directory, create a local page and an origin page, then run the origin.
+Find [static.toml](../../gateway/static.toml) beside the executable. It contains these settings.
 
 ```toml
 listen = "127.0.0.1:8080"
 workers = 1
-drain_timeout_ms = 5000
-
-[observability]
-listen = "127.0.0.1:9090"
-access_log = "access.jsonl"
 
 [[site]]
-hosts = ["localhost"]
+hosts = ["localhost", "127.0.0.1"]
 
 [[site.files]]
 prefix = "/"
 directory = "public"
-
-[[site.proxy]]
-prefix = "/api"
-strip_prefix = true
-upstreams = ["http://127.0.0.1:9001"]
 ```
+
+- `listen` sets the network address. `workers` belongs before the first table. Leave it at 1 for this exercise, including on Windows.
+- `[[site]]` matches the HTTP Host header. A numeric IP address and a host name can select the same site.
+- `[[site.files]]` maps `/` to the `public` directory beside the TOML file. A request for `/` reads `public/index.html`.
+
+## 2. Start the gateway
+
+In terminal A, use the commands for your platform. If you started the [source build](../paced/README.md), skip to step 3. In an integrated archive use `./pacend` in place of `./paced`.
+
+**Linux, macOS and FreeBSD**
 
 ```sh
-mkdir public origin
-printf 'local\n' > public/index.html
-printf 'upstream\n' > origin/index.html
-python3 -m http.server 9001 --bind 127.0.0.1 --directory origin
+./paced --features
+./paced check -c static.toml
+./paced run -c static.toml
 ```
 
-From a terminal at the repository root, validate and run with the absolute path to `example.toml`.
+**Windows PowerShell**
+
+```powershell
+.\paced.exe --features
+.\paced.exe check -c static.toml
+.\paced.exe run -c static.toml
+```
+
+Check `gateway_only` in the JSON output. It is `true` for PACED and `false` for the integrated binary. Both profiles list `http1`. The full build also lists `tls`, `http2`, `http3` and `dns`. Wait for `configuration OK` before running the server. The check validates the configured directory without reserving the port.
+
+## 3. Change just the Host header
+
+In terminal B, run both requests. Use `curl.exe` in PowerShell to avoid the `curl` alias.
 
 ```sh
-config=/absolute/path/to/example.toml
-xmake run pacend check -c "$config"
-xmake run pacend run -c "$config"
+curl -i http://127.0.0.1:8080/
+curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
 ```
 
-Probe the gateway in a third terminal.
+The first response is 200 with the bundled HTML. The second is 404 because `other.invalid` is absent from `hosts`. Both connections reach the same gateway without needing DNS for the test name.
+
+## 4. Add the new host
+
+Stop the gateway with Ctrl+C. Save a copy of `static.toml` as `local.toml` in the same directory. In the copy change the line to `hosts = ["localhost", "127.0.0.1", "other.invalid"]`. Repeat `check` and `run` from step 2 with `local.toml`, then retry in terminal B.
 
 ```sh
-curl -fsS -H 'Host: localhost' http://127.0.0.1:8080/
-curl -fsS -H 'Host: localhost' http://127.0.0.1:8080/api/index.html
-curl -fsS http://127.0.0.1:9090/healthz
-curl -fsS http://127.0.0.1:9090/metrics | grep paced_requests_total
+curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
 ```
 
-Expect `local`, `upstream`, `ok` and counters. Stop the origin and retry the second and third probes. The proxy now fails but `/healthz` stays healthy. Check `access.jsonl` next to the config after shutdown. The admin listener reports gateway liveness independently of origin readiness.
+You should now see 200. If `check` fails, verify that `local.toml` is still next to the `public` directory. Stop the gateway before the next lesson.
 
-[All TOML settings](../../gateway/README.md) · [Operations](../guides/operations.md)
+**Next** · [Proxy requests, read metrics and diagnose a 502](../../gateway/tutorial.md) · [TOML reference](../../gateway/README.md)
