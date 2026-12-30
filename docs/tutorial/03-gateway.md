@@ -118,4 +118,10 @@ Stop the gateway, make one of these changes at a time and run `check` after each
 
 The last case shows that `check` does more than read the TOML file. It also verifies that the directories your configuration refers to exist.
 
+## 7. Move the second site to its own file
+
+This step needs `main` after Alpha 3. Create a `sites` directory next to `local.toml`. Move the second `[[site]]` and everything after it to `sites/other.toml`. In that file change `directory = "second"` to `directory = "../second"` because the path now starts in `sites`.
+
+Add `include = ["sites/*.toml"]` just below `workers = 1` in `local.toml`. Check and start with `local.toml` as before. Repeat both requests from step 3. The results should match step 5. See [Split sites across files](../../gateway/README.md#split-sites-across-files) for another example.
+
 **Next** · [Proxy requests and diagnose a 502](../../gateway/tutorial.md)

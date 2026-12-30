@@ -1,4 +1,4 @@
-<!-- source-hash: 8e93824e3800 -->
+<!-- source-hash: 05c296205988 -->
 
 # PACED 第一课 · 启动站点，验证 Host 匹配
 
@@ -119,5 +119,11 @@ directory = "second"
 | 把 `"public"` 改成 `"missing"` | `No such file or directory` |
 
 最后一种情况说明，`check` 不只是读取 TOML 文件，还会确认配置引用的目录确实存在。
+
+## 7. 把第二个站点移到单独的文件
+
+这一步需要 Alpha 3 之后的 `main` 版本。在 `local.toml` 旁边创建 `sites` 目录，把第二个 `[[site]]` 和它后面的所有内容剪切到 `sites/other.toml`。把里面的 `directory = "second"` 改成 `directory = "../second"`，因为路径从子文件所在目录算起。
+
+在 `local.toml` 的 `workers = 1` 下面加一行 `include = ["sites/*.toml"]`。仍然用 `local.toml` 校验和启动，重复第 3 步的两个请求，结果应与第 5 步相同。更多例子见[把站点拆到多个文件](../../gateway/README.zh.md#把站点拆到多个文件)。
 
 **下一课** · [配置代理，排查 502](../../gateway/tutorial.zh.md)

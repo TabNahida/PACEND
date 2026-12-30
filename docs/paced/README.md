@@ -2,7 +2,7 @@
 
 [简体中文](README.zh.md) · [Documentation](../README.md)
 
-PACED is a web server and reverse proxy configured by one TOML file. A site needs only a listening address, a host name and a route, as in this complete example that serves the `public` directory.
+PACED is a web server and reverse proxy configured with TOML. On `main` after Alpha 3, you can [split sites across files](../../gateway/README.md#split-sites-across-files). A site needs only a listening address, a host name and a route, as in this complete example that serves the `public` directory.
 
 ```toml
 listen = "127.0.0.1:8080"

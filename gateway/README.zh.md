@@ -1,4 +1,4 @@
-<!-- source-hash: 078361c02ed4 -->
+<!-- source-hash: 2d0788ad3cf2 -->
 
 # PACED · TOML 配置参考
 
@@ -111,10 +111,55 @@ upstreams = ["http://127.0.0.1:9002"]
 | 多个域名 | 多个 `server` 块 | 多个 `[[site]]` |
 | 每个站点用自己的证书 | 支持 | 支持，使用 `[site.tls]`，同时要保留顶层的 `[tls]` |
 | 不同站点监听不同端口 | 支持 | 不支持，所有站点共用一个 `listen` |
-| 拆成多个文件 | 支持，使用 `include` | 不支持，都写在一个文件里 |
+| 拆成多个文件 | 支持，使用 `include` | 支持，使用 `include`（Alpha 3 之后的 `main`） |
 | 没有站点列出请求的主机名 | 交给默认站点 | 返回 404 |
 
-需要不同端口或拆分文件时，可以用 [PACEND](https://pacend.tab.homes/zh/pacend/) 运行 `nginx.conf`。只是端口不同的话，也可以每个端口启动一个网关，各用一份 TOML 文件。
+需要不同端口时，可以用 [PACEND](https://pacend.tab.homes/zh/pacend/) 运行 `nginx.conf`。只是端口不同的话，也可以每个端口启动一个网关，各用一份 TOML 文件。
+
+## 把站点拆到多个文件
+
+从 Alpha 3 之后的 `main` 分支开始，PACED 和 PACEND 都可以从多个 TOML 文件加载站点。`-c` 仍然只指定一个入口文件。在 `public` 旁边新建 `sites` 目录，保存以下三个文件。
+
+**`gateway.toml`**
+
+```toml
+listen = "127.0.0.1:8080"
+include = ["sites/*.toml"]
+```
+
+**`sites/www.toml`**
+
+```toml
+[[site]]
+hosts = ["localhost", "127.0.0.1"]
+
+[[site.files]]
+prefix = "/"
+directory = "../public"
+```
+
+**`sites/api.toml`**
+
+```toml
+[[site]]
+hosts = ["api.example.com"]
+
+[[site.proxy]]
+prefix = "/"
+upstreams = ["http://127.0.0.1:9001"]
+```
+
+对入口文件执行校验和启动。访问 `http://127.0.0.1:8080/` 可以看到 `public/index.html`。带 `Host: api.example.com` 的请求会转发到 9001 端口，测试这条路由前请先启动源站。
+
+```sh
+./paced check -c gateway.toml
+./paced run -c gateway.toml
+```
+
+- 把 `listen`、worker 设置、各项限制、`[tls]` 和 `[observability]` 留在入口文件里。`include` 写在第一个表之前。子文件可以写完整的 `[[site]]` 及其路由和证书，也可以继续引用其他文件。
+- 可以用 `include = "sites/www.toml"` 引入单个文件，也可以写成路径数组。文件名中可以有一个 `*`，只匹配当前指定目录内的文件。`*.toml` 跳过点开头的隐藏文件。所有相对路径，包括证书路径，都从写下这条配置的文件所在目录算起。
+- 每个文件先加载自己的站点，再按列表顺序加载引用的文件。同一个通配符匹配的文件按文件名排序。文件缺失、通配符没有匹配、重复引用、循环引用或嵌套超过 32 层都会报错。不同文件里的站点也不能用相同的主机名。
+- 修改后先执行 `check`，再重启网关。重载证书不会重新读取 TOML 文件。
 
 ## 请求如何找到路由
 
@@ -130,6 +175,7 @@ upstreams = ["http://127.0.0.1:9002"]
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
+| `include` | 无 | 一个文件路径或路径数组，见[把站点拆到多个文件](#把站点拆到多个文件) |
 | `listen` | 必填 | 一个 IP 地址加端口，例如 `127.0.0.1:8080` 或 `[::1]:8080`。通配地址可能同时接受 IPv4 和 IPv6。 |
 | `workers` | 1 | 工作线程数，1 到 256。Windows 版 Alpha 3 支持多个 TCP worker，[Alpha 2 只能用 1](https://pacend.tab.homes/zh/install/#版本差异与-windows-worker-限制)。 |
 | `http3` | `false` | 同时监听相同端口的 UDP，并告知客户端可以使用 HTTP/3。需要配置 `[tls]`。 |

@@ -13,12 +13,14 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace pacend::toml_config
@@ -69,8 +71,19 @@ struct observation
     std::optional<bool> log_client_ip;
 };
 
+using includes = std::optional<std::variant<std::string, std::vector<std::string>>>;
+
+// Site files have their own schema so global settings cannot be overridden by
+// a later include, even when the value is identical or a default.
+struct site_file
+{
+    includes include;
+    std::vector<virtual_site> site;
+};
+
 struct document
 {
+    includes include;
     string_field listen;
     integer workers, max_requests_per_connection, max_request_bytes, max_connections;
     integer accept_timeout_ms, request_timeout_ms, send_timeout_ms, drain_timeout_ms;
@@ -370,9 +383,12 @@ template <class Listener> void configure_listener(Listener& listener, const docu
 #endif
 }
 
-void configure(http::app& app, http::run_options& options, const fs::path& path, paced::monitor& monitor)
+template <class T> T read_config(const fs::path& path)
 {
-    const auto base = fs::absolute(path).parent_path();
+    if (!fs::is_regular_file(path))
+    {
+        throw std::runtime_error("cannot open configuration: expected a regular file");
+    }
     std::ifstream file(path, std::ios::binary);
     if (!file)
     {
@@ -383,12 +399,119 @@ void configure(http::app& app, http::run_options& options, const fs::path& path,
     {
         throw std::runtime_error("cannot read configuration");
     }
-    document root{};
-    if (auto error = glz::read_toml(root, input); error)
+    T fields{};
+    if (auto error = glz::read_toml(fields, input); error)
     {
         throw std::invalid_argument(glz::format_error(error, input));
     }
+    return fields;
+}
+
+// Match one '*' in the file name. std::filesystem also works in the standalone
+// Windows gateway, where the Nginx parser and POSIX glob are unavailable.
+std::vector<fs::path> expand(const fs::path& base, const std::string& spec)
+{
+    const fs::path pattern(text(spec, "include"));
+    const auto name = pattern.filename().string();
+    const auto star = name.find('*');
+    if (pattern.parent_path().string().contains('*') || (star != name.npos && name.find('*', star + 1) != name.npos))
+    {
+        invalid("include", "only one * in the filename is supported");
+    }
+    if (star == name.npos)
+    {
+        return {base / pattern};
+    }
+    const auto prefix = name.substr(0, star);
+    const auto suffix = name.substr(star + 1);
+    std::vector<fs::path> matches;
+    for (const auto& entry : fs::directory_iterator(base / pattern.parent_path()))
+    {
+        const auto file = entry.path().filename().string();
+        if (file.size() >= prefix.size() + suffix.size() && file.starts_with(prefix) && file.ends_with(suffix) &&
+            (!file.starts_with('.') || prefix.starts_with('.')) && entry.is_regular_file())
+        {
+            matches.push_back(entry.path());
+        }
+    }
+    if (matches.empty())
+    {
+        invalid("include", "no files match " + spec);
+    }
+    std::ranges::sort(matches);
+    return matches;
+}
+
+struct site_loader
+{
+    http::app& app;
+    paced::monitor& monitor;
+    bool secure;
+    fs::path log;
+    std::set<fs::path> seen;
+
+    void load(const fs::path& path, const std::vector<virtual_site>& sites, const includes& children, unsigned depth)
+    {
+        const auto base = path.parent_path();
+        if (!children && sites.empty())
+        {
+            invalid("site", "expected a nonempty array");
+        }
+        for (const auto& site : sites)
+        {
+            configure_site(app, site, base, secure, monitor);
+        }
+        if (!children)
+        {
+            return;
+        }
+        if (depth >= 32)
+        {
+            invalid("include", "nesting exceeds 32 levels");
+        }
+        auto include = [&](const std::string& spec)
+        {
+            for (const auto& file : expand(base, spec))
+            {
+                try
+                {
+                    if (!seen.insert(fs::canonical(file)).second)
+                    {
+                        invalid("include", "duplicate or recursive configuration file");
+                    }
+                    if (!log.empty() && fs::equivalent(log, file))
+                    {
+                        invalid("observability.access_log", "cannot write to an included configuration file");
+                    }
+                    const auto child = read_config<site_file>(file);
+                    load(file, child.site, child.include, depth + 1);
+                }
+                catch (const std::exception& e)
+                {
+                    invalid(file.string(), e.what());
+                }
+            }
+        };
+        if (const auto* single = std::get_if<std::string>(&*children))
+        {
+            include(*single);
+        }
+        else
+        {
+            for (const auto& spec : items(std::get<std::vector<std::string>>(*children), "include"))
+            {
+                include(spec);
+            }
+        }
+    }
+};
+
+void configure(http::app& app, http::run_options& options, const fs::path& path, paced::monitor& monitor)
+{
+    const auto base = fs::absolute(path).parent_path();
+    const auto root = read_config<document>(path);
     const auto listen = endpoint(root.listen);
+    site_loader loader{app, monitor, root.tls.has_value(), {}, {fs::canonical(path)}};
     if (root.observability)
     {
         const auto& fields = *root.observability;
@@ -414,6 +537,10 @@ void configure(http::app& app, http::run_options& options, const fs::path& path,
                 (fs::exists(file) && fs::equivalent(file, path)))
             {
                 invalid("observability.access_log", "expected a regular log file in an existing directory");
+            }
+            if (fs::exists(file))
+            {
+                loader.log = file;
             }
             settings.client_ip = fields.log_client_ip.value_or(false);
             settings.capacity = number(fields.queue_capacity, "queue_capacity", settings.capacity, 65536);
@@ -461,10 +588,7 @@ void configure(http::app& app, http::run_options& options, const fs::path& path,
         configure_listener(listener, root);
         app.listen(listen, std::move(listener));
     }
-    for (const auto& site : items(root.site, "site"))
-    {
-        configure_site(app, site, base, root.tls.has_value(), monitor);
-    }
+    loader.load(fs::absolute(path), root.site, root.include, 0);
 }
 } // namespace pacend::toml_config
 

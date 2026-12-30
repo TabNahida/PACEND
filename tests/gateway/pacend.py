@@ -371,6 +371,85 @@ class Gateway(unittest.TestCase):
             self.get(client, "/", host="other.invalid", expected=404)
             client.close()
 
+    def test_include_example(self):
+        docs = BUNDLE or Path(__file__).resolve().parents[2] / "gateway"
+        readme = (docs / "README.md").read_text(encoding="utf-8")
+
+        def example(name):
+            return readme.split(f"**`{name}`**\n\n```toml\n", 1)[1].split("```", 1)[0]
+
+        public = self.path.parent / "public"
+        public.mkdir()
+        (public / "index.html").write_text("local")
+        (self.path.parent / "sites").mkdir()
+        config = example("gateway.toml").replace(":8080", f":{self.port}")
+        with origin() as upstream:
+            for name in ["sites/www.toml", "sites/api.toml"]:
+                (self.path.parent / name).write_text(example(name).replace(":9001", f":{upstream.server_port}"))
+            with self.run_server(config):
+                client = self.client()
+                self.assertEqual(self.get(client, "/"), "local")
+                self.assertTrue(self.get(client, "/hello", host="api.example.com").endswith(" /hello"))
+                client.close()
+
+    def test_site_includes(self):
+        sites = self.path.parent / "sites"
+        nested = sites / "nested"
+        nested.mkdir(parents=True)
+        config = self.listen + 'include = ["sites/*.toml"]\n' + self.log_config + self.site + self.proxy
+        (sites / "index.toml").write_text('include = "nested/extra.toml"\n')
+        (sites / ".hidden.toml").write_text("ignored = true")
+        for folder, name in [(sites, "first"), (nested, "extra")]:
+            (folder / "public").mkdir()
+            (folder / "public/index.html").write_text(name)
+            (folder / f"{name}.toml").write_text(
+                f'[[site]]\nhosts = ["{name}.example"]\n[[site.files]]\nprefix = "/"\ndirectory = "public"\n')
+        self.check(config)
+        self.assertFalse(self.log_path.exists())
+        with self.run_server(config):
+            client = self.client()
+            self.assertEqual(self.get(client, "/", host="first.example"), "first")
+            self.assertEqual(self.get(client, "/", host="extra.example"), "extra")
+            self.get(client, "/", host="missing.example", expected=404)
+            client.close()
+        self.assertEqual(len(self.log_path.read_text().splitlines()), 3)
+        self.check(self.listen + 'include = "sites/*.toml"')
+        self.check(self.listen + 'include = ["sites/first.toml", "sites/index.toml"]')
+        self.check(self.listen + 'include = "sites/f*st.toml"')
+
+    def test_include_errors(self):
+        child = self.path.parent / "child.toml"
+        content = self.site + self.proxy
+        child.write_text(content)
+        top = self.listen + 'include = "child.toml"\n'
+        self.check(top)
+        self.check(self.listen + 'include = "missing.toml"', "missing.toml")
+        self.check(self.listen + 'include = "missing-*.toml"', "no files match")
+        self.check(self.listen + 'include = "config.toml"', "recursive")
+        self.check(self.listen + 'include = ["child.toml", "./child.toml"]', "duplicate")
+        self.check(self.listen + 'include = []', "include")
+        self.check(self.listen + 'include = [""]', "include")
+        self.check(self.listen + 'include = 42', "include")
+        self.check(self.listen + 'include = "*/child.toml"', "include")
+        self.check(top + '[observability]\naccess_log = "child.toml"', "observability.access_log")
+        self.assertEqual(child.read_text(), content)
+        self.check(top + content, "child.toml")
+        if os.name != "nt":
+            (self.path.parent / "alias.toml").symlink_to(child)
+            self.check(self.listen + 'include = ["child.toml", "alias.toml"]', "duplicate")
+        for n in range(33):
+            (self.path.parent / f"{n}.toml").write_text(f'include = "{n+1}.toml"')
+        self.check(self.listen + 'include = "0.toml"', "32 levels")
+        for body, error in [('include = "config.toml"', "recursive"),
+                            ('workers = 1\n' + content, "workers"),
+                            ('listen = "127.0.0.1:8000"\n' + content, "listen"),
+                            ('[observability]\naccess_log = "bad"', "observability"),
+                            ("", "child.toml"), ("[[site", "child.toml"),
+                            (self.site + '[[site.files]]\nprefix = "/"\ndirectory = "missing"', "child.toml")]:
+            with self.subTest(body=body):
+                child.write_text(body)
+                self.check(top, error)
+
     def test_tutorial(self):
         # Exercise exactly the published example except for ephemeral ports.
         docs = BUNDLE or Path(__file__).resolve().parents[2] / "gateway"

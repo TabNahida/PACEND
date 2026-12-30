@@ -109,10 +109,55 @@ If you know Nginx, read `[[site]]` as a `server` block and `hosts` as `server_na
 | Several host names | Several `server` blocks | Several `[[site]]` tables |
 | A certificate per site | Yes | Yes, with `[site.tls]`. The top-level `[tls]` is still required. |
 | A different port per site | Yes | No. All sites share one `listen`. |
-| Split into several files | Yes, with `include` | No. Everything is in one file. |
+| Split into several files | Yes, with `include` | Yes, with `include` on `main` after Alpha 3. |
 | A host that no site lists | Goes to the default server | Gets a 404 |
 
-If you need different ports or separate files, run an `nginx.conf` with [PACEND](https://pacend.tab.homes/pacend/). For different ports you can also start one gateway per port, each with its own TOML file.
+If you need different ports, run an `nginx.conf` with [PACEND](https://pacend.tab.homes/pacend/). For different ports you can also start one gateway per port, each with its own TOML file.
+
+## Split sites across files
+
+On `main` after Alpha 3, both PACED and PACEND can load sites from separate TOML files. Keep one entry file for `-c`. In the directory containing `public`, create a `sites` directory and save these three files.
+
+**`gateway.toml`**
+
+```toml
+listen = "127.0.0.1:8080"
+include = ["sites/*.toml"]
+```
+
+**`sites/www.toml`**
+
+```toml
+[[site]]
+hosts = ["localhost", "127.0.0.1"]
+
+[[site.files]]
+prefix = "/"
+directory = "../public"
+```
+
+**`sites/api.toml`**
+
+```toml
+[[site]]
+hosts = ["api.example.com"]
+
+[[site.proxy]]
+prefix = "/"
+upstreams = ["http://127.0.0.1:9001"]
+```
+
+Check and run the entry file. A request to `http://127.0.0.1:8080/` serves `public/index.html`. A request with `Host: api.example.com` goes to port 9001. The origin needs to be running for that request.
+
+```sh
+./paced check -c gateway.toml
+./paced run -c gateway.toml
+```
+
+- Keep `listen`, worker settings, limits, `[tls]` and `[observability]` in the entry file. Write `include` before the first table. Each included file can contain complete `[[site]]` tables with their routes and certificates, or further includes.
+- Use one path such as `include = "sites/www.toml"` or an array of paths. A single `*` in the filename matches files within one directory. `*.toml` skips dotfiles. Paths, including certificate paths, start at the directory of the file containing them.
+- Sites in each file come first, followed by its includes in list order. Pattern matches are sorted by filename. A missing file, an unmatched pattern, a repeated file, a cycle or more than 32 levels of includes fails validation. Normal duplicate host checks apply across files.
+- After edits, run `check` and restart the gateway. Certificate reloads do not reread the TOML files.
 
 ## How a request finds its route
 
@@ -128,6 +173,7 @@ These settings go at the top of the file.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `include` | none | One path or a list of paths. See [Split sites across files](#split-sites-across-files). |
 | `listen` | required | One IP address and port, such as `127.0.0.1:8080` or `[::1]:8080`. A wildcard address may accept both IPv4 and IPv6. |
 | `workers` | 1 | Number of worker threads, 1 to 256. On Windows, Alpha 3 supports multiple TCP workers. [Alpha 2 supports only 1](https://pacend.tab.homes/install/#versions-and-the-windows-worker-limit). |
 | `http3` | `false` | Also listen on the same UDP port and announce HTTP/3 to clients. Requires `[tls]`. |

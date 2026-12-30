@@ -1,10 +1,10 @@
-<!-- source-hash: c0beca21ab9f -->
+<!-- source-hash: 67e88aee5cee -->
 
 # PACED · 独立 TOML 网关
 
 [English](README.md) · [文档目录](../README.zh.md)
 
-PACED 是 Web 服务器和反向代理，全部配置写在一个 TOML 文件里。一个站点只需要监听地址、主机名和一条路由。下面是一份完整配置，作用是托管 `public` 目录。
+PACED 是 Web 服务器和反向代理，使用 TOML 配置。Alpha 3 之后的 `main` 分支可以[把站点拆到多个文件](../../gateway/README.zh.md#把站点拆到多个文件)。一个站点只需要监听地址、主机名和一条路由。下面是一份完整配置，作用是托管 `public` 目录。
 
 ```toml
 listen = "127.0.0.1:8080"
