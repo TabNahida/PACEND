@@ -26,12 +26,17 @@ struct arguments
     fs::path prefix = PACEND_NGINX_PREFIX;
     fs::path file = PACEND_NGINX_CONF;
     std::string globals, signal, error;
+    compatibility compat;
     bool test{}, dump{}, quiet{}, help{}, version{}, verbose{};
 
     arguments(int argc, char** argv)
     {
         for (int i = 1; i < argc; ++i)
         {
+            if (compat.parse(i, argc, argv))
+            {
+                continue;
+            }
             std::string_view flags = argv[i];
             if (!flags.starts_with('-') || flags.size() == 1)
             {
@@ -95,6 +100,10 @@ struct arguments
                 }
             }
         }
+        if (test && !signal.empty())
+        {
+            throw std::invalid_argument("-s cannot be combined with -t or -T");
+        }
         prefix = fs::absolute(prefix);
         file = prefix / file;
     }
@@ -124,15 +133,11 @@ struct worker_settings
     std::optional<int> priority;
     fs::path directory;
 
-    void user(const directive& d, bool warn)
+    void user(const directive& d, const compatibility& compat)
     {
         if (::geteuid() != 0)
         {
-            if (warn)
-            {
-                std::cerr << "pacend: " << d.file.string() << ":" << d.line
-                          << ": ignoring user directive because the master is unprivileged\n";
-            }
+            compat.difference(d, compat_level::policy, "unprivileged master cannot change worker identity");
             return;
         }
         username = d.args[0];
@@ -204,7 +209,7 @@ struct plan
     worker_settings worker;
     std::shared_ptr<access_sink> access;
 
-    explicit plan(const arguments& args, sources* dump = nullptr, bool warn = false)
+    explicit plan(const arguments& args, sources* dump = nullptr)
         : tree(parse_config(args.file, args.globals, dump)), pid(args.prefix / PACEND_NGINX_PID),
           error(PACEND_NGINX_ERROR)
     {
@@ -221,7 +226,7 @@ struct plan
 
                           if (!seen.insert(d.name).second || d.block || d.args.empty() ||
                               d.args.size() > ((d.name == "error_log" || d.name == "user") ? 2u : 1u) ||
-                              d.args[0].empty())
+                              d.args.front().empty() || d.args.back().empty())
                           {
                               fail(d, "invalid or repeated " + d.name);
                           }
@@ -229,7 +234,12 @@ struct plan
 
                           if (d.name == "user")
                           {
-                              worker.user(d, warn);
+                              // A control client only locates the PID. The master validates
+                              // the new worker identity with its own privileges on reload.
+                              if (args.signal.empty())
+                              {
+                                  worker.user(d, args.compat);
+                              }
                           }
                           else if (d.name == "worker_priority")
                           {
@@ -258,6 +268,11 @@ struct plan
                               if (d.args.size() == 2 && !levels.contains(d.args[1]))
                               {
                                   fail(d, "unknown error_log level");
+                              }
+                              if (d.args.size() == 2 && args.signal.empty())
+                              {
+                                  args.compat.difference(d, compat_level::behavior,
+                                                         "the log destination is used without severity filtering");
                               }
                               error = value;
                           }
@@ -292,7 +307,7 @@ struct plan
 
     server build(const arguments& args) const
     {
-        return configure(tree, args.file, args.prefix, true, access);
+        return configure(tree, args.file, args.prefix, args.compat, true, access);
     }
 };
 
@@ -329,7 +344,8 @@ int nginx_main(int argc, char** argv)
         if (args.help)
         {
             std::cerr << "Usage: nginx [-?hvVtTq] [-p prefix] [-e file] [-c filename] [-g directives] "
-                         "[-s stop|quit|reopen|reload]\n";
+                         "[-s stop|quit|reopen|reload]\n"
+                      << compatibility::help;
         }
         if (args.verbose)
         {
@@ -344,7 +360,7 @@ int nginx_main(int argc, char** argv)
     }
 
     sources dump;
-    std::optional<plan> initial(std::in_place, args, args.dump ? &dump : nullptr, true);
+    std::optional<plan> initial(std::in_place, args, args.dump ? &dump : nullptr);
     if (!args.signal.empty())
     {
         if (!signal_master(initial->pid, args.signal))

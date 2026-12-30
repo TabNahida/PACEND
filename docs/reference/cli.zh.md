@@ -1,4 +1,4 @@
-<!-- source-hash: b0e248144e9e -->
+<!-- source-hash: 36e6263183c0 -->
 
 # 命令行
 
@@ -24,7 +24,8 @@
 | `-c FILE`、`--config FILE` | 配置文件，默认是 `conf/nginx.conf` |
 | `-p PREFIX` | 查找配置文件和资源的起始目录 |
 | `-t`、`--check-config` | 只校验配置，不占用端口 |
-| `-q` | 校验时只输出错误 |
+| `-q` | 隐藏校验成功的提示，保留警告 |
+| `--compat-level LEVEL` | [按级别允许配置差异](nginx.zh.md#兼容级别)，默认 `strict` |
 | `-v`、`-V` | 输出 PACEND 和 PACE 的版本，以及是否包含 LuaJIT |
 
 ## 作为服务运行 Nginx 配置
@@ -46,7 +47,8 @@ PID 文件和错误日志默认写到前缀下的 `logs` 目录，所以要先�
 | `-c FILE` | 配置文件，相对于前缀 |
 | `-t` | 校验配置 |
 | `-T` | 校验并完整输出配置，其中可能包含密钥等敏感信息 |
-| `-q` | 校验时只输出错误 |
+| `-q` | 隐藏校验成功的提示，保留警告 |
+| `--compat-level LEVEL` | [按级别允许配置差异](nginx.zh.md#兼容级别)，默认 `strict` |
 | `-g 'DIRECTIVES'` | 追加全局指令 |
 | `-e FILE` | 读取配置之前使用的错误日志 |
 | `-s SIGNAL` | 向运行中的服务器发送 `reload`、`reopen`、`quit` 或 `stop` |

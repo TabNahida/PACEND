@@ -1,4 +1,4 @@
-<!-- source-hash: 01080d5e05ef -->
+<!-- source-hash: 82d5a5fa8f86 -->
 
 # PACEND · Nginx 配置与 Lua
 
@@ -6,7 +6,7 @@
 
 PACEND 是一个直接读取 `nginx.conf` 的 Web 服务器，可以托管静态文件、反向代理、对接 FastCGI，也能运行 LuaJIT 脚本。它不需要安装 Nginx，也不会去调用 Nginx。
 
-它实现的是 Nginx 的一个子集。遇到不认识的指令时，启动前的校验会直接失败，并指出文件名和行号，所以不用担心某项配置被悄悄忽略。少数只接受、不生效的指令都[列在参考页](../reference/nginx.zh.md)里。
+PACEND 实现了 Nginx 的一个子集。未知指令一定会报错。遇到 `sendfile on` 这类能识别却无法执行的设置时，默认也会报错。请按报错里的文件名和行号核对配置，再查阅[兼容级别](../reference/nginx.zh.md#兼容级别)，决定是否放宽限制。
 
 ## 上手步骤
 

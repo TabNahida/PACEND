@@ -14,7 +14,7 @@ Point the `nginx` command from the archive at your real configuration. The leadi
 sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 ```
 
-This only reads files. It stops at the first unsupported directive and names the file and line. Look it up under [not supported](../reference/nginx.md) to see whether you can remove the line. Read the warnings as well, since they mark settings that behave differently.
+This only reads files. It stops at the first unsupported directive and names the file and line. Look it up under [not supported](../reference/nginx.md) to see whether you can remove the line. If the error names a [compatibility level](../reference/nginx.md#compatibility-levels), first decide whether you need that behavior. For example, `--compat-level tuning` lets you keep `sendfile on` with a warning. Repeat the flag in the service startup command. A symlink alone uses `strict`.
 
 If your site depends on something without a replacement, keep Nginx for it.
 

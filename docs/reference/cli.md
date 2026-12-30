@@ -22,7 +22,8 @@ This page lists the commands and options of both programs. The program decides w
 | `-c FILE`, `--config FILE` | Configuration file, `conf/nginx.conf` by default |
 | `-p PREFIX` | Directory from which the configuration file and its resources are resolved |
 | `-t`, `--check-config` | Check the configuration without opening ports |
-| `-q` | Print only errors during a check |
+| `-q` | Hide the success message. Warnings remain visible. |
+| `--compat-level LEVEL` | [Allow specific differences](nginx.md#compatibility-levels). Default `strict`. |
 | `-v`, `-V` | Print the versions of PACEND and PACE, and whether LuaJIT is included |
 
 ## Nginx configuration as a service
@@ -44,7 +45,8 @@ The PID file and the error log go to `logs` under the prefix, so this directory 
 | `-c FILE` | Configuration file, relative to the prefix |
 | `-t` | Check the configuration |
 | `-T` | Check and print it in full. The output can contain secrets. |
-| `-q` | Print only errors during a check |
+| `-q` | Hide the success message. Warnings remain visible. |
+| `--compat-level LEVEL` | [Allow specific differences](nginx.md#compatibility-levels). Default `strict`. |
 | `-g 'DIRECTIVES'` | Add global directives |
 | `-e FILE` | Error log to use before the configuration is read |
 | `-s SIGNAL` | Send `reload`, `reopen`, `quit` or `stop` to the running server |

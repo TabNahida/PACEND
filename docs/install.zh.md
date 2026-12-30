@@ -1,4 +1,4 @@
-<!-- source-hash: 757de1a9c777 -->
+<!-- source-hash: cdc7dea62c36 -->
 
 # 安装 PACEND 或 PACED
 
@@ -29,7 +29,7 @@ macOS 一栏写的是构建目标，表示程序需要哪一版系统接口，�
 
 ## 下载并校验
 
-在 [v0.1.0-alpha.2 发布页](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2)下载压缩包，以及同名的 `.sha256` 文件。先校验再解压，把命令里的 `NAME` 换成实际文件名。
+在 [v0.1.0-alpha.3 发布页](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.3)下载压缩包，以及同名的 `.sha256` 文件。先校验再解压，把命令里的 `NAME` 换成实际文件名。
 
 **Linux 和 FreeBSD**
 
@@ -79,15 +79,15 @@ Windows 上把 `./paced` 写成 `.\paced.exe`。用浏览器打开 `http://127.0
 
 ## 版本差异与 Windows worker 限制
 
-已发布的 v0.1.0-alpha.2 安装包和当前源码使用不同版本的 PACE（底层的 HTTP 库），差别主要体现在 Windows 上。
+从 Alpha 3 起，Windows 版 PACED 支持多个 TCP worker。
 
 | | PACE 版本 | Windows 上的 TCP worker |
 |---|---|---|
 | v0.1.0-alpha.2 安装包 | 1.4.1 | 只能用 `workers = 1`，也就是默认值 |
-| 当前 `main` 分支 | 1.5.0-alpha.1 | 可以用多个。由首个 worker 接受连接，读取数据之前可以转交给负载较轻的 worker。 |
+| v0.1.0-alpha.3 安装包 | 1.5.0-alpha.1 | 可以用多个。由首个 worker 接受连接，读取数据之前可以转交给负载较轻的 worker。 |
 
 两个版本在 Windows 上都由首个 worker 处理 HTTP/3，进展见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。只能用 `workers = 1` 的限制仅针对 Windows。
 
 想查看手上的程序是哪个版本，运行 `./pacend -v` 或 `./paced --features`。后者输出的 `pace_version` 就是 PACE 版本。
 
-如果想在下次发版前用上新版 PACE，可以[从源码构建](reference/build.zh.md)。
+**从 Alpha 2 升级 PACEND** 时，请先用 `./nginx -t` 重新校验 Nginx 配置，核对新增的[兼容级别](reference/nginx.zh.md#兼容级别)。TOML 配置不受影响。

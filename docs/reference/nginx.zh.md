@@ -1,4 +1,4 @@
-<!-- source-hash: 86d69de2107b -->
+<!-- source-hash: a24e0f4859ac -->
 
 # Nginx 指令
 
@@ -23,18 +23,18 @@
 | `worker_processes` | `auto`、1 到 1024 | worker 是同一个进程里的线程，不是独立进程 |
 | `worker_connections` | 1 到 10000000 | 乘以 worker 数，就是每个监听地址的 TCP 连接上限 |
 | `worker_shutdown_timeout` | 时间 | 收到停机信号后，处理中的请求还能继续多久 |
-| `worker_cpu_affinity` | `auto` | 只接受，不生效，线程由操作系统调度 |
+| `worker_cpu_affinity` | `auto` | 需要 `tuning`，线程由操作系统调度 |
 | `multi_accept`、`accept_mutex` | `off` | |
 
 以下指令只能在[服务模式](../pacend/README.zh.md)下使用。前台运行时会报错，只有 `daemon off` 例外。
 
 | 指令 | 可用的值 | 说明 |
 |---|---|---|
-| `user` | 用户名和可选的组名 | 不是以 root 启动时会忽略并给出警告 |
+| `user` | 用户名和可选的组名 | 非 root 启动时需要 `policy`，进程身份不变 |
 | `pid`、`working_directory` | 路径 | |
 | `daemon` | `on`、`off` | |
 | `master_process` | `on` | |
-| `error_log` | 文件或 `stderr` | 可以写日志级别，但不会按级别过滤。不支持 `syslog:`。 |
+| `error_log` | 文件或 `stderr` | 指定日志级别需要 `behavior`，不会按级别过滤。不支持 `syslog:`。 |
 | `worker_priority`、`worker_rlimit_nofile` | 数字 | |
 | `access_log` | `off`，或文件加格式和 `if=` | 前台运行时只接受 `off`。不支持 `syslog:`，路径中不能有变量。 |
 | `log_format` | 任意模板 | 支持 `escape=default`、`json` 和 `none` |
@@ -62,7 +62,7 @@
 |---|---|---|
 | `location` | `=`、前缀、`^~`、`~`、`~*`、`@name` | 嵌套时，外层必须是普通前缀 |
 | `internal` | 无参数 | |
-| `return` | 200 到 599 的状态码，可带文本或 URL | `444` 会作为普通状态码发出，不会断开连接 |
+| `return` | 200 到 599 的状态码，可带文本或 URL | `444` 需要 `behavior`，会作为普通状态码发出，不会断开连接 |
 | `rewrite` | `last`、`break`、`redirect`、`permanent` | 每个请求最多内部跳转 10 次 |
 | `if` | 单个变量，或用 `=`、`!=`、`~`、`~*`、`!~`、`!~*` 比较 | 块内只能有一条 `return` 或 `rewrite`。不支持 `-f` 等文件判断。 |
 | `set`、`map` | 字符串和正则。`map` 还支持 `hostnames` 和 `volatile`。 | [示例](../tutorial/02-proxy.zh.md) |
@@ -101,7 +101,7 @@
 | `proxy_buffering`、`proxy_request_buffering` | `on`、`off` | 默认行为不同，见[缓冲](proxy.zh.md) |
 | `proxy_ssl_verify`、`proxy_ssl_server_name` | `on` | 始终开启，写 `off` 会报错 |
 | `proxy_ssl_trusted_certificate` | PEM 文件 | |
-| `proxy_cache_path`、`proxy_cache`、`proxy_cache_valid`、`proxy_cache_methods` | 见[缓存](proxy.zh.md) | 缓存只保存在内存中，不写磁盘 |
+| `proxy_cache_path`、`proxy_cache`、`proxy_cache_valid`、`proxy_cache_methods` | 见[缓存](proxy.zh.md) | `proxy_cache_path` 需要 `behavior`，缓存只保存在内存中，不写磁盘 |
 
 ## FastCGI
 
@@ -121,7 +121,7 @@
 | `ssl_protocols` | `TLSv1.2`、`TLSv1.3` | |
 | `ssl_session_cache` | `off`、`none` | 写 `shared:` 会报错，请使用会话票据 |
 | `ssl_session_tickets`、`ssl_session_timeout` | 与 Nginx 相同 | |
-| `ssl_prefer_server_ciphers` | `on`、`off` | 只接受，不生效 |
+| `ssl_prefer_server_ciphers` | `on`、`off` | 需要 `policy`，密码套件顺序由 PACE 决定 |
 | `ssl_early_data` | `off` | |
 | `http2`、`http3` | `on` | 启用 TLS 后始终支持 HTTP/2 |
 | `http2_max_concurrent_streams`、`http3_max_concurrent_streams` | 1 到 10000 | |
@@ -159,11 +159,27 @@
 
 PACEND 没有 HTTP 认证功能，所以 `$remote_user` 始终为空。`$cookie_NAME`、`$request_id` 和 `$upstream_*` 都不可用。
 
-## 只接受、不生效
+## 兼容级别
 
-这些指令可以留在配置里，但不会改变任何行为。
+从 Alpha 3 起，PACEND 默认拒绝下表中的差异。请用实际启动服务的账号运行 `-t`。报错会指出文件、行号、实际行为和允许该设置的最低级别。每一级都包含前面的级别，请只放宽到能接受的那一级。
 
-`sendfile` · `tcp_nopush` · `worker_cpu_affinity auto` · `ssl_prefer_server_ciphers` · `types_hash_*` · `server_names_hash_*` · `variables_hash_*` · `map_hash_*`
+| `--compat-level` | 这一级额外允许的差异 |
+|---|---|
+| `strict`（0，默认） | 不允许下列差异。 |
+| `tuning`（1） | `sendfile` 和 `tcp_nopush` 不改变 PACE 读取文件和写入 TCP 的方式。`worker_cpu_affinity auto` 仍由操作系统调度线程。`types`、`server_names`、`variables` 和 `map` 的 `_hash_max_size`、`_hash_bucket_size` 设置不影响 PACEND 的查找表。 |
+| `behavior`（2） | `error_log` 只使用日志目的地，不按指定级别过滤。`proxy_cache_path` 为每个 location 单独分配内存预算，不写磁盘。`proxy_cache_methods` 不能让 HEAD 命中缓存。`return 444` 会发出 HTTP 响应。下方列出的升级请求头由 PACE 自动处理。 |
+| `policy`（3） | `ssl_prefer_server_ciphers` 无论开关，密码套件顺序都由 PACE 决定。主进程以非 root 身份启动时，`user` 不改变进程身份。 |
+
+请求头例外仅限 `proxy_set_header Connection` 的值为 `""`、`upgrade` 或已定义的 `$connection_upgrade`，以及 `proxy_set_header Upgrade $http_upgrade`。未知指令、参数错误和 `limit_req` 等不支持的控制指令在所有级别下都会报错。
+
+例如，想保留自动绑核的配置，同时接受由操作系统调度线程，校验和启动时都要带上相同的选项。即使加了 `-q`，两条命令也会给出警告。这里也可以写成 `--compat-level=1`。
+
+```sh
+./nginx -t -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
+./nginx -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
+```
+
+只有命令行能设置级别。配置文件、`include` 和 `-g` 都不能自行放宽限制。重载沿用主进程启动时的级别，给 `-s reload` 加参数也无法改变它。重载失败时旧配置继续生效。要改变级别，请重启服务。此选项不适用于 TOML。
 
 ## 不支持的指令
 

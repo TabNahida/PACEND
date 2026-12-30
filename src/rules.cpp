@@ -118,7 +118,7 @@ bool rewrite_rule::condition::test(const http::request& req, std::uint16_t port,
     return ok != negate;
 }
 
-rewrite_rule::rewrite_rule(const directive& outer, const variables& vars)
+rewrite_rule::rewrite_rule(const directive& outer, const variables& vars, const compatibility& compat)
 {
     if (outer.name == "if")
     {
@@ -143,6 +143,10 @@ rewrite_rule::rewrite_rule(const directive& outer, const variables& vars)
             return;
         }
         status = integer(d, d.args[0], 200, 599);
+        if (status == 444)
+        {
+            compat.difference(d, compat_level::behavior, "444 sends an HTTP response instead of closing silently");
+        }
         if (d.args.size() > 1)
         {
             result = expression(d, d.args[1], vars);

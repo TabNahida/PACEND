@@ -11,7 +11,6 @@
 #include <cctype>
 #include <charconv>
 #include <fstream>
-#include <iostream>
 #include <limits>
 #include <optional>
 #include <set>
@@ -33,7 +32,9 @@ class scope
     std::set<std::string_view> consumed;
 
 public:
-    explicit scope(const std::vector<directive>& nodes) : nodes(nodes) {}
+    const compatibility& compat;
+
+    scope(const std::vector<directive>& nodes, const compatibility& compat) : nodes(nodes), compat(compat) {}
 
     std::vector<const directive*> many(std::string_view name, std::size_t min, std::size_t max, bool block = false)
     {
@@ -188,7 +189,7 @@ groups read_groups(scope& http)
             fail(*d, "invalid or duplicate upstream name");
         }
         auto& group = it->second;
-        scope block(d->children);
+        scope block(d->children, http.compat);
         for (auto s : block.many("server", 1, 6))
         {
             auto& address = s->args[0];
@@ -330,8 +331,9 @@ cache_zones read_caches(scope& http)
         {
             fail(*d, "missing, invalid or duplicate keys_zone");
         }
-        std::cerr << "pacend: " << d->file.string() << ':' << d->line << ": cache " << name
-                  << " uses PACE memory only (" << zone.budget << " bytes per proxy location), no disk cache\n";
+        http.compat.difference(*d, compat_level::behavior,
+                               "PACE stores up to " + std::to_string(zone.budget) +
+                                   " bytes per proxy location in memory, without disk storage or temporary files");
     }
     return zones;
 }
@@ -496,6 +498,10 @@ struct settings
                     fail(*d, "only GET and HEAD are allowed in proxy_cache_methods");
                 }
             }
+            if (std::ranges::find(d->args, "HEAD") != d->args.end())
+            {
+                block.compat.difference(*d, compat_level::behavior, "PACE caches GET responses only, not HEAD");
+            }
         }
     }
 
@@ -538,10 +544,6 @@ struct settings
         if (root || alias)
         {
             files.read(root ? *root : *alias, prefix);
-        }
-        if (auto d = block.one("sendfile"))
-        {
-            files.read(*d, prefix);
         }
         if (auto d = block.one("types", 0, true))
         {
@@ -595,7 +597,7 @@ struct settings
             }
             if (d.name == "if" || d.name == "rewrite")
             {
-                rules.rewrites.emplace_back(d, vars);
+                rules.rewrites.emplace_back(d, vars, block.compat);
             }
         }
         if (auto d = block.one("default_type"))
@@ -654,9 +656,18 @@ struct settings
         }
         block.require_value("server_tokens", "off");
         block.require_value("tcp_nodelay", "on");
-        if (auto d = block.one("tcp_nopush"); d && d->args[0] != "on" && d->args[0] != "off")
+        for (auto key : {"sendfile", "tcp_nopush"})
         {
-            fail(*d, "expected on or off for tcp_nopush");
+            if (auto d = block.one(key))
+            {
+                if (d->args[0] != "on" && d->args[0] != "off")
+                {
+                    fail(*d, "expected on or off for " + d->name);
+                }
+                block.compat.difference(*d, compat_level::tuning, d->name == "sendfile"
+                    ? "files are read into memory regardless of this setting"
+                    : "PACE manages TCP writes without applying TCP_NOPUSH");
+            }
         }
         flag("proxy_intercept_errors", intercept_errors);
         flag("proxy_buffering", buffer_response);
@@ -685,6 +696,8 @@ struct settings
                                          (value == "$connection_upgrade" && vars.find("connection_upgrade")))) ||
                 (key == "upgrade" && value == "$http_upgrade"))
             {
+                block.compat.difference(*d, compat_level::behavior,
+                                        "PACE manages Connection and Upgrade automatically, without this header rule");
                 continue;
             }
             validate_header(*d);
@@ -882,7 +895,7 @@ struct compiler
         if (!returns.empty())
         {
             auto& d = *returns.front();
-            rewrite_rule response(d, opts.vars);
+            rewrite_rule response(d, opts.vars, block.compat);
             inner = reply(response.status, std::move(response.result), opts.policy.type, opts.policy.quic_port);
         }
         else if (status)
@@ -985,7 +998,7 @@ struct compiler
             }
             if (!returns.empty())
             {
-                base.rules.rewrites.emplace_back(*returns[0], base.vars);
+                base.rules.rewrites.emplace_back(*returns[0], base.vars, block.compat);
             }
             for (const auto& d : origin.children)
             {
@@ -1018,7 +1031,7 @@ struct compiler
             {
                 fail(*d, "duplicate location " + path);
             }
-            scope child(d->children);
+            scope child(d->children, block.compat);
             auto opts = base;
             if (regex)
             {
@@ -1076,11 +1089,7 @@ struct limits
             {
                 fail(*d, "expected ssl_prefer_server_ciphers on or off");
             }
-            if (d->args[0] == "off")
-            {
-                std::cerr << "pacend: " << d->file.string() << ':' << d->line
-                          << ": ssl_prefer_server_ciphers off is a hint, PACE uses its own cipher order\n";
-            }
+            block.compat.difference(*d, compat_level::policy, "PACE chooses the TLS cipher order independently");
         }
         if (auto d = block.one("http2_max_concurrent_streams"))
         {
@@ -1579,10 +1588,10 @@ http::handler install(server& result, ports& all, const std::vector<site>& sites
 }
 } // namespace
 
-server configure(const std::vector<directive>& tree, const fs::path& file, const fs::path& prefix, bool supervised,
-                 std::shared_ptr<access_sink> log)
+server configure(const std::vector<directive>& tree, const fs::path& file, const fs::path& prefix,
+                 const compatibility& compat, bool supervised, std::shared_ptr<access_sink> log)
 {
-    scope main(tree);
+    scope main(tree, compat);
     server result;
     main.require_value("daemon", "off");
     if (auto d = main.one("worker_processes"))
@@ -1596,8 +1605,7 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
         {
             fail(*d, "explicit worker CPU masks are not supported");
         }
-        std::cerr << "pacend: " << d->file.string() << ':' << d->line
-                  << ": worker_cpu_affinity auto leaves PACE worker threads under OS scheduling, without pinning\n";
+        compat.difference(*d, compat_level::tuning, "the OS schedules worker threads without pinning");
     }
     if (auto d = main.one("worker_shutdown_timeout"))
     {
@@ -1606,7 +1614,7 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
     std::size_t connections = 0;
     if (auto events = main.one("events", 0, true))
     {
-        scope block(events->children);
+        scope block(events->children, compat);
         block.require_value("multi_accept", "off");
         block.require_value("accept_mutex", "off");
         if (auto d = block.one("worker_connections"))
@@ -1621,7 +1629,7 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
     {
         throw std::runtime_error(file.string() + ": missing http block");
     }
-    scope http(http_block->children);
+    scope http(http_block->children, compat);
     // These tune nginx's hash tables. PACEND uses its own precompiled lookup tables.
     for (auto key : {"types_hash_max_size", "types_hash_bucket_size", "server_names_hash_max_size",
                      "server_names_hash_bucket_size", "variables_hash_max_size", "variables_hash_bucket_size",
@@ -1630,6 +1638,7 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
         if (auto d = http.one(key))
         {
             number(*d, d->args[0], 2147483647);
+            compat.difference(*d, compat_level::tuning, "PACEND lookup tables do not use Nginx hash sizing");
         }
     }
     compiler build{prefix, read_groups(http), result.options.workers, {}, std::move(log)};
@@ -1674,7 +1683,7 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
     std::vector<site> sites;
     for (auto d : http.many("server", 0, 0, true))
     {
-        scope block(d->children);
+        scope block(d->children, http.compat);
         auto opts = defaults;
         opts.read(block, prefix);
         auto bounds = common;

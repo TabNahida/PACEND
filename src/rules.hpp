@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compatibility.hpp"
 #include "files.hpp"
 
 namespace pacend
@@ -29,7 +30,7 @@ struct rewrite_rule
     expression result;
     unsigned status{};
     bool stop{};
-    rewrite_rule(const directive& d, const variables& vars);
+    rewrite_rule(const directive& d, const variables& vars, const compatibility& compat);
 };
 
 struct request_rules

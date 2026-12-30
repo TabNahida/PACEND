@@ -88,6 +88,12 @@ def check_examples(binary, pages):
                 print(f"Checking {page}", flush=True)
                 config = base / f"example.{kind}"
                 config.write_text(body, encoding="utf-8")
+                if page == Path("docs/reference/proxy.md") and kind == "nginx" and "proxy_cache_path " in body:
+                    strict = subprocess.run([binary, *args, "-c", config], cwd=base, timeout=15,
+                                            capture_output=True, text=True)
+                    if strict.returncode == 0 or "--compat-level behavior" not in strict.stderr:
+                        raise SystemExit(f"Expected a strict cache policy error in {page}: {strict.stderr}")
+                    args += ["--compat-level", "behavior"]
                 subprocess.run([binary, *args, "-c", config], cwd=base, timeout=15, check=True)
 
 

@@ -41,7 +41,7 @@ PROXY = """
         location / {
             %s
             proxy_http_version 1.1;
-            proxy_set_header Connection '';
+            %s
             proxy_buffering %s;
             proxy_request_buffering off;
         }
@@ -147,7 +147,8 @@ def server_command(args, root, name, prefix, port, backend):
         if args.add_header:
             profile += "\n            add_header X-Test enabled;"
         buffering = "on" if name == "pacend" and args.pacend_buffering else "off"
-        site = PROXY % (backend, pool, port, tls, profile, buffering)
+        connection = "" if pacend else "proxy_set_header Connection '';"
+        site = PROXY % (backend, pool, port, tls, profile, connection, buffering)
         if args.locations > 1:
             siblings = "".join(f"location /service/{n}/ {{ return 204; }}\n"
                                for n in range(args.locations - 1))
@@ -155,7 +156,8 @@ def server_command(args, root, name, prefix, port, backend):
     else:
         # Check the Host that the upstream actually receives during the timed run as well.
         check = f"if ($http_host != {client_host(args)}) {{ return 400; }}" if client_host(args) else ""
-        site = f'server {{ listen {HOST}:{port}; root "{root}/www"; sendfile {args.sendfile}; {check} }}'
+        sendfile = "" if pacend else f"sendfile {args.sendfile};"
+        site = f'server {{ listen {HOST}:{port}; root "{root}/www"; {sendfile} {check} }}'
     compat = pacend and Path(binary).name in ("nginx", "openresty")
     if backend and args.access_log and not compat:
         raise ValueError("--access-log requires PACEND's nginx or openresty compatibility symlink")

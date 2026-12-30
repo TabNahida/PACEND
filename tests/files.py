@@ -50,7 +50,6 @@ http {
     include mime.types;
     default_type application/octet-stream;
     access_log off;
-    sendfile on;
     keepalive_timeout 65;
     server {
         listen 127.0.0.1:%d;

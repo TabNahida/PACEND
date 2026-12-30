@@ -21,18 +21,18 @@ These are accepted in both modes.
 | `worker_processes` | `auto`, 1 to 1024 | Workers are threads in one process, not separate processes. |
 | `worker_connections` | 1 to 10000000 | Multiplied by the number of workers to give the TCP connection limit of each listening address |
 | `worker_shutdown_timeout` | A time | How long active requests may continue after a stop signal |
-| `worker_cpu_affinity` | `auto` | Accepted without effect. The operating system schedules the threads. |
+| `worker_cpu_affinity` | `auto` | `tuning`. The OS schedules threads. |
 | `multi_accept`, `accept_mutex` | `off` | |
 
 These work only in [service mode](../pacend/README.md). In the foreground they are errors, except `daemon off`.
 
 | Directive | Accepted values | Notes |
 |---|---|---|
-| `user` | User and optional group | Ignored with a warning unless started as root |
+| `user` | User and optional group | Requires `policy` unless started as root |
 | `pid`, `working_directory` | A path | |
 | `daemon` | `on`, `off` | |
 | `master_process` | `on` | |
-| `error_log` | A file or `stderr` | A level is accepted, but messages are not filtered by it. No `syslog:`. |
+| `error_log` | A file or `stderr` | Specifying a level requires `behavior`. No severity filtering. No `syslog:`. |
 | `worker_priority`, `worker_rlimit_nofile` | A number | |
 | `access_log` | `off`, or a file with format and `if=` | The foreground accepts only `off`. No `syslog:` and no variables in the path. |
 | `log_format` | Any template | Supports `escape=default`, `json` and `none`. |
@@ -60,7 +60,7 @@ Servers on the same port must use the same body, timeout, keep-alive and TLS pro
 |---|---|---|
 | `location` | `=`, prefix, `^~`, `~`, `~*`, `@name` | Nested locations need a plain prefix as the parent. |
 | `internal` | No arguments | |
-| `return` | A status from 200 to 599, with optional text or URL | `444` is sent as an ordinary status and does not close the connection. |
+| `return` | A status from 200 to 599, with optional text or URL | `444` requires `behavior`. It is sent as an ordinary status and does not close the connection. |
 | `rewrite` | `last`, `break`, `redirect`, `permanent` | At most 10 internal redirects per request |
 | `if` | A variable, or `=`, `!=`, `~`, `~*`, `!~`, `!~*` | Holds exactly one `return` or `rewrite`. No file tests such as `-f`. |
 | `set`, `map` | Strings and regular expressions. `map` also accepts `hostnames` and `volatile`. | [Example](../tutorial/02-proxy.md) |
@@ -99,7 +99,7 @@ Related pages cover [static files and FastCGI](../guides/files.md), [Lua](../gui
 | `proxy_buffering`, `proxy_request_buffering` | `on`, `off` | The default differs. See [buffering](proxy.md). |
 | `proxy_ssl_verify`, `proxy_ssl_server_name` | `on` | Always on. `off` is an error. |
 | `proxy_ssl_trusted_certificate` | A PEM file | |
-| `proxy_cache_path`, `proxy_cache`, `proxy_cache_valid`, `proxy_cache_methods` | See [caching](proxy.md) | The cache is held in memory and never written to disk. |
+| `proxy_cache_path`, `proxy_cache`, `proxy_cache_valid`, `proxy_cache_methods` | See [caching](proxy.md) | `proxy_cache_path` requires `behavior`. The cache is held in memory and never written to disk. |
 
 ## FastCGI
 
@@ -119,7 +119,7 @@ Related pages cover [static files and FastCGI](../guides/files.md), [Lua](../gui
 | `ssl_protocols` | `TLSv1.2`, `TLSv1.3` | |
 | `ssl_session_cache` | `off`, `none` | `shared:` is an error. Use session tickets. |
 | `ssl_session_tickets`, `ssl_session_timeout` | As in Nginx | |
-| `ssl_prefer_server_ciphers` | `on`, `off` | Accepted without effect |
+| `ssl_prefer_server_ciphers` | `on`, `off` | `policy`. PACE chooses the cipher order. |
 | `ssl_early_data` | `off` | |
 | `http2`, `http3` | `on` | HTTP/2 is always available over TLS. |
 | `http2_max_concurrent_streams`, `http3_max_concurrent_streams` | 1 to 10000 | |
@@ -157,11 +157,27 @@ Some variables exist only in one place.
 
 `$remote_user` is always empty because PACEND has no HTTP authentication. `$cookie_NAME`, `$request_id` and `$upstream_*` are not available.
 
-## Accepted without effect
+## Compatibility levels
 
-These lines can stay in your configuration, but they change nothing.
+Since Alpha 3, PACEND rejects the differences below by default. Check with `-t` under the account that will start the service. The error names the file, line, actual behavior and lowest level that would allow the setting. Choose the lowest acceptable level. Each level includes all preceding rows.
 
-`sendfile` · `tcp_nopush` · `worker_cpu_affinity auto` · `ssl_prefer_server_ciphers` · `types_hash_*` · `server_names_hash_*` · `variables_hash_*` · `map_hash_*`
+| `--compat-level` | What else is allowed |
+|---|---|
+| `strict` (0, default) | None of the differences below. |
+| `tuning` (1) | `sendfile` and `tcp_nopush` leave file reads and TCP writes to PACE. `worker_cpu_affinity auto` leaves scheduling to the OS. PACEND uses its own tables regardless of the `_hash_max_size` and `_hash_bucket_size` settings for `types`, `server_names`, `variables` and `map`. |
+| `behavior` (2) | `error_log` uses the destination without filtering by the specified level. `proxy_cache_path` allocates a memory budget per location with no disk cache. `proxy_cache_methods` cannot add HEAD. `return 444` sends an HTTP response. PACE handles the upgrade headers listed below automatically. |
+| `policy` (3) | PACE decides cipher order for either value of `ssl_prefer_server_ciphers`. With a non-root master, `user` leaves the process identity unchanged. |
+
+The header exceptions are `proxy_set_header Connection` with `""`, `upgrade` or a defined `$connection_upgrade` and `proxy_set_header Upgrade $http_upgrade`. Unknown directives, invalid arguments and unsupported controls such as `limit_req` still fail at every level.
+
+For example, to keep a CPU affinity hint and let the OS schedule workers, use the same flag for checking and starting the service. Both commands warn even with `-q`. You can also write `--compat-level=1`.
+
+```sh
+./nginx -t -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
+./nginx -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
+```
+
+Only the command line can set the level. An included file or `-g` cannot raise it. A reload uses the running master's level, regardless of flags on `-s reload`. A rejected reload keeps the previous configuration active. Restart to change the level. This option does not apply to TOML.
 
 ## Not supported
 

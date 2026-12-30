@@ -1,4 +1,4 @@
-<!-- source-hash: 48ed4ab6637b -->
+<!-- source-hash: 5baa4d336ae5 -->
 
 # PACED · TOML 配置参考
 
@@ -68,7 +68,7 @@ forwarded = "x_forwarded"
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
 | `listen` | 必填 | 一个 IP 地址加端口，例如 `127.0.0.1:8080` 或 `[::1]:8080`。通配地址可能同时接受 IPv4 和 IPv6。 |
-| `workers` | 1 | 工作线程数，1 到 256。v0.1.0-alpha.2 的 Windows 安装包[只能用 1](https://pacend.tab.homes/zh/install/#版本差异与-windows-worker-限制)。 |
+| `workers` | 1 | 工作线程数，1 到 256。Windows 版 Alpha 3 支持多个 TCP worker，[Alpha 2 只能用 1](https://pacend.tab.homes/zh/install/#版本差异与-windows-worker-限制)。 |
 | `http3` | `false` | 同时监听相同端口的 UDP，并告知客户端可以使用 HTTP/3。需要配置 `[tls]`。 |
 | `max_connections` | 不限 | 所有 worker 合计的 TCP 连接数，最大 10000000，不计 QUIC 连接 |
 | `max_requests_per_connection` | 1000 | 一个连接处理多少个请求后关闭，最大 10000000 |

@@ -26,7 +26,7 @@ struct file_settings : expiration_policy
     using mime_map = std::map<std::string, std::string>;
     std::shared_ptr<const mime_map> types;
     std::filesystem::path root;
-    bool alias{}, sendfile{}, autoindex{};
+    bool alias{}, autoindex{};
     bool etag = true, ranges = true;
     std::vector<std::string> indexes{"index.html"};
     std::vector<std::string> tries;

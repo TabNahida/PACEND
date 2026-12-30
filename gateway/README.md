@@ -66,7 +66,7 @@ These settings go at the top of the file.
 | Setting | Default | Meaning |
 |---|---|---|
 | `listen` | required | One IP address and port, such as `127.0.0.1:8080` or `[::1]:8080`. A wildcard address may accept both IPv4 and IPv6. |
-| `workers` | 1 | Number of worker threads, 1 to 256. The v0.1.0-alpha.2 Windows archives accept [only 1](https://pacend.tab.homes/install/#versions-and-the-windows-worker-limit). |
+| `workers` | 1 | Number of worker threads, 1 to 256. On Windows, Alpha 3 supports multiple TCP workers. [Alpha 2 supports only 1](https://pacend.tab.homes/install/#versions-and-the-windows-worker-limit). |
 | `http3` | `false` | Also listen on the same UDP port and announce HTTP/3 to clients. Requires `[tls]`. |
 | `max_connections` | unlimited | Open TCP connections across all workers, up to 10000000. QUIC connections are not counted. |
 | `max_requests_per_connection` | 1000 | Requests served before a connection is closed, up to 10000000 |

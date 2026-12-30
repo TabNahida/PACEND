@@ -277,19 +277,14 @@ void file_settings::read(const directive& d, const fs::path& prefix)
         }
         ranges = d.args[0] == "1";
     }
-    else if (d.name == "sendfile" || d.name == "autoindex" || d.name == "etag")
+    else if (d.name == "autoindex" || d.name == "etag")
     {
         if (d.args[0] != "on" && d.args[0] != "off")
         {
             fail(d, "expected " + d.name + " on or off");
         }
-        // PACE's current static_files interface exposes buffered reads only.
-        bool enabled = d.args[0] == "on";
-        if (d.name == "sendfile")
-        {
-            sendfile = enabled;
-        }
-        else if (d.name == "autoindex")
+        const bool enabled = d.args[0] == "on";
+        if (d.name == "autoindex")
         {
             autoindex = enabled;
         }

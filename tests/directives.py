@@ -17,7 +17,6 @@ daemon off;
 worker_processes 1;
 events { worker_connections 512; multi_accept off; accept_mutex off; }
 http {
-    ssl_prefer_server_ciphers off;
     access_log off;
     map $http_x_team $team {
         default unknown;
@@ -119,6 +118,7 @@ def exercise(conn):
 
 def stock(args, root, command):
     # Validate the exact distribution config; change only its port for unprivileged traffic.
+    command = [*command, "--compat-level=tuning"]
     src = args.stock_prefix.resolve()
     for name in ("nginx.conf", "mime.types"):
         shutil.copyfile(src / "conf" / name, root / "conf" / name)
@@ -157,15 +157,16 @@ def main():
         with socket.socket() as sock:
             sock.bind((HOST, 0))
             port = sock.getsockname()[1]
+            proxy_command = [*command, "--compat-level=behavior"]
             path = root / "conf/nginx.conf"
             for snippet in ("map $bad $bad { default 0; }", "gzip_comp_level 20;", "server { listen 8088; location ~ [ {} }"):
                 path.write_text(SITE.replace("PORT", str(port)).replace("access_log off;", snippet))
-                result = subprocess.run([*command, "-t"], capture_output=True, timeout=5)
+                result = subprocess.run([*proxy_command, "-t"], capture_output=True, timeout=5)
                 check.assertNotEqual(result.returncode, 0, snippet)
                 check.assertIn(b"nginx.conf:", result.stderr)
             path.write_text(SITE.replace("PORT", str(port)))
-            subprocess.run([*command, "-t"], check=True, timeout=5)
-        with running(command, port) as conn:
+            subprocess.run([*proxy_command, "-t"], check=True, timeout=5)
+        with running(proxy_command, port) as conn:
             exercise(conn)
         if args.stock_prefix:
             stock(args, root, command)

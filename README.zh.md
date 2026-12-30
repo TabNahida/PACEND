@@ -1,4 +1,4 @@
-<!-- source-hash: f8b220e07ce7 -->
+<!-- source-hash: e1d520f37519 -->
 
 <p align="center"><img src="docs/assets/pacend.svg" width="100%" alt="PACEND · HTTP/1.1 · HTTP/2 · HTTP/3"></p>
 
@@ -12,7 +12,7 @@
 | 其他特点 | LuaJIT 脚本、FastCGI、不停机重载 | 程序更小，也支持 Windows |
 | 运行平台 | Linux、macOS、FreeBSD | Linux、macOS、FreeBSD、Windows |
 
-PACEND 支持[一部分 Nginx 指令](docs/reference/nginx.zh.md)，遇到不认识的指令会报错，不会悄悄忽略。它不依赖 Nginx。当前版本 v0.1.0-alpha.2 是预发布版本。
+PACEND 支持[一部分 Nginx 指令](docs/reference/nginx.zh.md)，无需安装 Nginx。从预发布版 v0.1.0-alpha.3 起，遇到 `sendfile on` 这类无法执行的设置时，`-t` 和启动默认都会报错。使用 `--compat-level tuning` 前请先核对[兼容级别](docs/reference/nginx.zh.md#兼容级别)。未知指令在任何级别下都会报错。
 
 ## 快速开始
 

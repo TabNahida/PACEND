@@ -51,7 +51,7 @@ Know these limits before you publish a site.
 
 - **Files above 8 MiB are not served.** The client gets a 500. Put large downloads on another server and [proxy to it](../reference/proxy.md).
 - **Symbolic links are not followed** and return 404. Copy the file instead.
-- **`sendfile on` has no effect**, because files are read into memory.
+- Omit `sendfile`. PACE reads files into memory. Keeping the directive requires [`--compat-level tuning`](../reference/nginx.md#compatibility-levels).
 
 ## Test FastCGI
 

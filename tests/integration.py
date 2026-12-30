@@ -148,6 +148,7 @@ def configure(binary, root, port, upstream, down, lua):
         check.assertEqual(test.returncode, 1, f"{snippet}\n{test.stderr}")
         check.assertTrue(test.stderr.strip(), f"missing diagnostic for {snippet}")
 
+    command.extend(["--compat-level", "behavior"])
     cache = f"""
     proxy_cache_path "{root}/cache" levels=1:2 keys_zone=api:16m max_size=1g inactive=60m use_temp_path=off;
     upstream group {{

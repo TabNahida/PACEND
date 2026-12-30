@@ -1,4 +1,4 @@
-<!-- source-hash: 27b24f4ba5ed -->
+<!-- source-hash: 82e3753c9288 -->
 
 # 代理与缓存
 
@@ -29,7 +29,7 @@ http {
 }
 ```
 
-这份配置可以直接用于 WebSocket。常见的 `Upgrade` 和 `Connection` 两行能够识别，但不写也行。升级连接需要走默认的不缓冲路径，如果 location 设置了 `proxy_buffering on`，会返回 501。
+这份配置可以直接用于 WebSocket。建议省略常见的 `Upgrade` 和 `Connection` 两行，PACE 会自动处理。保留它们需要 [`--compat-level behavior`](nginx.zh.md#兼容级别)。升级连接需要走默认的不缓冲路径，如果 location 设置了 `proxy_buffering on`，会返回 501。
 
 ## 源站收到什么路径
 
@@ -86,6 +86,8 @@ http {
 测试下载时，除了状态码，还要核对实际收到的字节数。
 
 ## 缓存
+
+下面的配置在 `-t` 校验和启动时都需要加 `--compat-level behavior`。由于缓存只保存在内存中，默认校验会拒绝 `proxy_cache_path`。
 
 先在 `http` 中声明缓存区，再在 location 中使用。
 

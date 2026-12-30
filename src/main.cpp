@@ -20,7 +20,8 @@ void usage()
                  "  -q  Suppress informational messages\n"
                  "  -p  Resolve relative paths under prefix (default: configuration directory)\n"
                  "  -c  Configuration file (default: conf/nginx.conf)\n"
-                 "  -v  Print version\n";
+                 "  -v  Print version\n"
+              << pacend::compatibility::help;
 }
 } // namespace
 
@@ -45,10 +46,15 @@ int main(int argc, char** argv)
         {
             return pacend::gateway_main(argc, argv);
         }
+        pacend::compatibility compat;
         bool check = false, quiet = false;
         std::filesystem::path config = "conf/nginx.conf", prefix;
         for (int i = 1; i < argc; ++i)
         {
+            if (compat.parse(i, argc, argv))
+            {
+                continue;
+            }
             const std::string_view arg = argv[i];
             if (arg == "-h" || arg == "--help")
             {
@@ -87,8 +93,8 @@ int main(int argc, char** argv)
             }
         }
         config = std::filesystem::absolute(prefix / config);
-        auto daemon =
-            pacend::configure(pacend::parse_config(config), config, prefix.empty() ? config.parent_path() : prefix);
+        auto daemon = pacend::configure(pacend::parse_config(config), config,
+                                        prefix.empty() ? config.parent_path() : prefix, compat);
         if (check)
         {
             // PACE validates synchronously. Its lazy task binds only when resumed.

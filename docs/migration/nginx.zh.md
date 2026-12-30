@@ -1,4 +1,4 @@
-<!-- source-hash: 74a9b80a7542 -->
+<!-- source-hash: 556cc2eee5d9 -->
 
 # 从 Nginx 迁移
 
@@ -16,7 +16,7 @@
 sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 ```
 
-这一步只读取文件。遇到第一条不支持的指令时会停下，并给出文件名和行号。可以在[不支持的指令](../reference/nginx.zh.md)中查找，确认能否删除。警告也要看，它们标出了行为不同的设置。
+这一步只读取文件。遇到第一条不支持的指令时会停下，并给出文件名和行号。可以在[不支持的指令](../reference/nginx.zh.md)中查找，确认能否删除。如果报错里列出了[兼容级别](../reference/nginx.zh.md#兼容级别)，请先确认能否接受实际行为。例如，`--compat-level tuning` 可以让 `sendfile on` 留在配置里并给出警告。服务启动命令也要带上这个选项。只替换软链接仍会使用 `strict`。
 
 如果站点依赖某个没有替代办法的功能，这部分就继续使用 Nginx。
 

@@ -56,7 +56,7 @@ Access logs are written in the background. If the disk cannot keep up, new entri
 
 ## Permissions
 
-If you start service mode as root and set `user`, the server opens its ports and reads the certificates as root and then switches to that user. This user must be able to read the site files and write the logs. If you do not start as root, `user` is ignored with a warning.
+If you start service mode as root and set `user`, the server opens its ports and reads the certificates as root and then switches to that user. This user must be able to read the site files and write the logs. With a non-root master, `user` fails by default. [`--compat-level policy`](../reference/nginx.md#compatibility-levels) allows it with a warning and keeps the existing identity.
 
 Most problems after an installation come from this. Test with the real service account, not your own.
 

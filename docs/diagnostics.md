@@ -14,7 +14,7 @@ Find your symptom below. Always test with the same program, configuration and ac
 | `unknown_key` | A setting in the TOML file is misspelled, or a general setting comes after a `[table]`. |
 | A file, directory or certificate is not found | The path starts [at a different directory](reference/cli.md) than you expect. |
 | The check succeeds, but the start fails | The port is in use, or a log or PID directory is missing or not writable. The check does not test these. |
-| `workers` is rejected on Windows | The published archives support [only one worker](install.md) there. |
+| `workers` is rejected on Windows | Check the [installed version](install.md). Windows builds of Alpha 2 require `workers = 1`. Alpha 3 supports multiple TCP workers. |
 | Permission denied for a port | Ports below 1024 need root on many systems. Use a higher one. |
 
 ## A change has no effect

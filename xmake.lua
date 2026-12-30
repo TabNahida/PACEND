@@ -1,5 +1,5 @@
 set_project("pacend")
-local version = "0.1.0-alpha.2"
+local version = "0.1.0-alpha.3"
 set_version(version)
 set_xmakever("3.0.0")
 set_languages("cxx23")

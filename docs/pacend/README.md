@@ -4,7 +4,7 @@
 
 PACEND is a web server that reads `nginx.conf` directly. It serves static files, proxies to other services, talks to FastCGI and runs LuaJIT handlers. You do not need Nginx installed, and PACEND never calls it.
 
-It implements a subset of Nginx. A directive it does not know stops the startup check with a file name and line number, so an unsupported setting cannot be ignored silently. The few directives accepted without effect are [listed in the reference](../reference/nginx.md).
+PACEND implements a subset of Nginx. Unknown directives always fail. By default, so do recognized settings that PACEND cannot apply, such as `sendfile on`. Check the file and line in the error and review the [compatibility levels](../reference/nginx.md#compatibility-levels) before allowing an exception.
 
 ## First steps
 

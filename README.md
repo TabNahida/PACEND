@@ -10,7 +10,7 @@ This repository contains two web servers written in C++23. Both serve files and 
 | Also offers | LuaJIT scripts, FastCGI, reload without stopping | A smaller program, also for Windows |
 | Runs on | Linux, macOS, FreeBSD | Linux, macOS, FreeBSD, Windows |
 
-PACEND supports [a subset of Nginx directives](docs/reference/nginx.md) and rejects unknown ones, so nothing is ignored silently. It does not need Nginx. The current release, v0.1.0-alpha.2, is a prerelease.
+PACEND runs [a subset of Nginx configurations](docs/reference/nginx.md) without installing Nginx. Starting with v0.1.0-alpha.3 (prerelease), `-t` and startup reject settings such as `sendfile on` that PACEND cannot apply. Review the [compatibility levels](docs/reference/nginx.md#compatibility-levels) before using `--compat-level tuning`. Unknown directives always fail.
 
 ## Quick start
 

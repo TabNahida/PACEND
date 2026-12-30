@@ -45,10 +45,80 @@ def run(command, *options, success=True):
     return result
 
 
+def compatibility_levels(root, command):
+    binary = root / "bin/pacend"
+    alias = root / "bin/openresty"
+    alias.symlink_to("pacend")
+    config = root / "conf/nginx.conf"
+    included = config.with_name("settings.conf")
+    config.write_text("daemon off; events {} http { include settings.conf; "
+                      "server { listen 127.0.0.1:8080; location / { return 200 ok; } } }")
+    local = [binary, "-c", config]
+    check.assertIn("-s cannot be combined", run(command, "-t", "-s", "reload", success=False).stderr)
+    levels = ("strict", "tuning", "behavior", "policy")
+    for option in [("--compat-level",), ("--compat-level=",), ("--compat-level=4",),
+                   ("--compat-level", "ignore"), ("--compat-level=0", "--compat-level", "policy")]:
+        result = run(local, "-t", *option, success=False)
+        check.assertEqual(result.returncode, 1)
+        check.assertIn("--compat-level", result.stderr)
+
+    for snippet, grade in [
+        ("sendfile on;", 1), ("tcp_nopush off;", 1),
+        *((f"{family}_hash_{field}_size 128;", 1)
+          for family in ("types", "server_names", "variables", "map") for field in ("bucket", "max")),
+        ("proxy_cache_path /cache keys_zone=demo:1m;", 2),
+        ("proxy_cache_methods GET HEAD;", 2),
+        ('proxy_set_header Connection "";', 2),
+        ("proxy_set_header Upgrade $http_upgrade;", 2),
+        ("ssl_prefer_server_ciphers on;", 3), ("ssl_prefer_server_ciphers off;", 3)
+    ]:
+        included.write_text("\n" + snippet)
+        for level in (0, grade - 1, grade):
+            result = run(local, "-tq", "--compat-level", levels[level], success=level >= grade)
+            check.assertEqual(result.returncode, int(level < grade), snippet)
+            check.assertIn(str(included) + ":2:", result.stderr)
+            check.assertIn(f"[{levels[grade]}] {snippet.split()[0]}", result.stderr)
+            check.assertEqual("warning:" in result.stderr, level >= grade)
+            if level < grade:
+                check.assertIn("--compat-level " + levels[grade], result.stderr)
+
+    included.write_text("sendfile on;\nssl_prefer_server_ciphers off;")
+    for entry in (local, command, [binary, "--nginx", *command[1:]], [alias, *command[1:]]):
+        help_text = run(entry, "-h")
+        check.assertIn("--compat-level", help_text.stdout + help_text.stderr)
+        for options in ([], ["-t"]):
+            result = run(entry, *options, success=False)
+            check.assertEqual(result.returncode, 1)
+            check.assertIn("[tuning] sendfile", result.stderr)
+        check.assertIn("[policy]", run(entry, "--compat-level=2", "-t", success=False).stderr)
+        check.assertEqual(run(entry, "-tq", "--compat-level=3").stderr.count("warning:"), 2)
+    check.assertFalse((root / "logs/nginx.pid").exists())
+    result = run(command, "-Tq", "--compat-level=policy")
+    check.assertIn(included.read_text(), result.stdout)
+    check.assertNotIn("warning:", result.stdout)
+    check.assertEqual(result.stderr.count("warning:"), 2)
+    for snippet in ("sendfile maybe;", "sendfile off; sendfile on;", "ssl_prefer_server_ciphers none;",
+                    "tcp_nopush on extra;", "map_hash_max_size 0;", "proxy_cache_path /cache levels=1;",
+                    "limit_req zone=api;", "auth_basic private;", "compat_level policy;", "misspelled on;"):
+        included.write_text(snippet)
+        check.assertEqual(run(local, "--compat-level=3", "-t", success=False).returncode, 1, snippet)
+    # The same names inside map are data rather than policy directives.
+    included.write_text("map $host $mapped { sendfile ok; tcp_nopush ok; }")
+    check.assertEqual(run(command, "-tq").stderr, "")
+    result = run(command, "-t", "-g", "error_log stderr info;", success=False)
+    check.assertIn("[behavior] error_log", result.stderr)
+    check.assertIn("command line:1:", result.stderr)
+    check.assertIn("warning:", run(command, "-t", "--compat-level=behavior", "-g", "error_log stderr info;").stderr)
+    for rule in ("return 444;", "if ($host = blocked) { return 444; }"):
+        included.write_text("server { listen 127.0.0.1:8081; location / { " + rule + " } }")
+        check.assertIn("[behavior] return", run(local, "-t", success=False).stderr)
+        check.assertIn("warning:", run(local, "-t", "--compat-level=2").stderr)
+
+
 def configure(root, port, command):
     config = root / "conf/nginx.conf"
     config.write_text("""pid logs/nginx.pid;
-error_log logs/error.log warn;
+error_log logs/error.log;
 working_directory logs;
 events {}
 http {
@@ -77,9 +147,12 @@ http {
 """)
     test = run(command, "-t")
     check.assertIn("successful (PACEND)", test.stderr + test.stdout)
-    affinity = run(command, "-t", "-g", "worker_cpu_affinity auto;")
+    affinity = run(command, "-t", "-g", "worker_cpu_affinity auto;", success=False)
+    check.assertEqual(affinity.returncode, 1)
+    check.assertIn("command line:1:", affinity.stderr)
+    affinity = run(command, "-t", "--compat-level=tuning", "-g", "worker_cpu_affinity auto;")
     check.assertIn("without pinning", affinity.stderr)
-    check.assertNotEqual(run(command, "-t", "-g", "worker_cpu_affinity 0010;", success=False).returncode, 0)
+    check.assertNotEqual(run(command, "-t", "--compat-level=3", "-g", "worker_cpu_affinity 0010;", success=False).returncode, 0)
     quiet = run(command, "-t", "-q")
     check.assertEqual(quiet.stdout + quiet.stderr, "")
     dump = run(command, "-t", "-T", "-q", "-g", "daemon off;")
@@ -98,13 +171,16 @@ http {
         check.assertIn(error, result.stderr)
     site.write_text(original)
     if os.geteuid() != 0:
-        check.assertIn("unprivileged", run(command, "-t", "-g", "user www-data;").stderr)
+        check.assertIn("[policy] user", run(command, "-t", "-g", "user www-data;", success=False).stderr)
+        check.assertIn("unprivileged", run(command, "--compat-level=policy", "-t", "-g", "user www-data;").stderr)
     check.assertNotEqual(run(command, "-s", "quit", success=False).returncode, 0)
     return site
 
 
 def exercise(command, port, pidfile, site, daemon):
-    args = command if daemon else [*command, "-g", "daemon off;"]
+    args = [*command, "--compat-level=tuning"]
+    if not daemon:
+        args.extend(["-g", "daemon off;"])
     proc = subprocess.Popen(args, start_new_session=True)
     try:
         if daemon:
@@ -146,7 +222,13 @@ def exercise(command, port, pidfile, site, daemon):
             for _ in range(5):
                 time.sleep(0.05)
                 check.assertEqual(response(port), (200, b"first"))
-            site.write_text(valid.replace("first", "second"))
+            # A signal sender cannot relax the running master's startup policy.
+            site.write_text(valid.replace("first", "bad").replace("server {", "server { ssl_prefer_server_ciphers off;"))
+            run(command, "--compat-level=policy", "-s", "reload")
+            errors = pidfile.with_name("error.log")
+            wait_for(lambda: "[policy] ssl_prefer_server_ciphers" in errors.read_text(), "reload rejection")
+            check.assertEqual(response(port), (200, b"first"))
+            site.write_text(valid.replace("return 200 first;", "sendfile on; return 200 second;"))
             run(command, "-s", "reload")
             wait_for(lambda: response(port) == (200, b"second"), "updated response after reload")
             check.assertEqual(int(pidfile.read_text()), pid)
@@ -295,6 +377,7 @@ def main():
         nginx.symlink_to("pacend")
         command = [nginx, "-p", str(root) + "/", "-c", "conf/nginx.conf"]
         check.assertIn("nginx version: PACEND/", run(command, "-V").stderr)
+        compatibility_levels(root, command)
         pidfile = root / "logs/nginx.pid"
         with socket.socket() as reservation:
             reservation.bind((HOST, 0))

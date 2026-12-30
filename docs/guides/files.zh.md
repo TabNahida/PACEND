@@ -1,4 +1,4 @@
-<!-- source-hash: 8f85eb0a84e6 -->
+<!-- source-hash: 6527ebb1d038 -->
 
 # 静态文件与 FastCGI
 
@@ -53,7 +53,7 @@ curl -i -H 'Range: bytes=0-2' http://127.0.0.1:8084/index.html
 
 - **超过 8 MiB 的文件无法提供**，客户端会收到 500。大文件请放到另一台服务器，再[代理过去](../reference/proxy.zh.md)。
 - **不会跟随符号链接**，访问时返回 404，请改为复制文件。
-- **`sendfile on` 不起作用**，因为文件是读入内存后再发送的。
+- 建议省略 `sendfile`。PACE 会把文件读入内存。要保留这条指令，需要 [`--compat-level tuning`](../reference/nginx.zh.md#兼容级别)。
 
 ## 测试 FastCGI
 

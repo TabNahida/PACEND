@@ -27,7 +27,7 @@ http {
 }
 ```
 
-WebSocket works with this configuration as it stands. The usual `Upgrade` and `Connection` lines are accepted but not needed. Upgrades require the default unbuffered path, so a location with `proxy_buffering on` answers them with 501.
+WebSocket works with this configuration as it stands. Omit the usual `Upgrade` and `Connection` overrides. PACE manages them automatically. Keeping them requires [`--compat-level behavior`](nginx.md#compatibility-levels). Upgrades require the default unbuffered path, so a location with `proxy_buffering on` answers them with 501.
 
 ## Which path the origin receives
 
@@ -84,6 +84,8 @@ Some settings that change a response also prevent the fastest path: `add_header`
 When testing downloads, compare the number of bytes received as well as the status.
 
 ## Caching
+
+The next example requires `--compat-level behavior` for both `-t` and startup. The default check rejects `proxy_cache_path` because the cache is memory-only.
 
 Declare a zone in `http`, then use it in a location.
 

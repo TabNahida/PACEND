@@ -1,4 +1,4 @@
-<!-- source-hash: 61193ecb0361 -->
+<!-- source-hash: 9d6646878864 -->
 
 # 故障排查
 
@@ -16,7 +16,7 @@
 | `unknown_key` | TOML 中的配置项拼写有误，或者全局配置写到了某个 `[表]` 后面 |
 | 找不到文件、目录或证书 | 相对路径的[起始目录](reference/cli.zh.md)和你想的不同 |
 | 校验通过，启动却失败 | 端口被占用，或者日志、PID 所在的目录不存在或不可写。校验不检查这些。 |
-| Windows 上不接受 `workers` 的值 | 发布的安装包在 Windows 上[只支持一个 worker](install.zh.md) |
+| Windows 上不接受 `workers` 的值 | 检查[安装版本](install.zh.md)。Windows 版 Alpha 2 要求 `workers = 1`，Alpha 3 支持多个 TCP worker。 |
 | 端口权限不足 | 很多系统上，1024 以下的端口需要 root 权限，请换成更大的端口号 |
 
 ## 修改没有生效

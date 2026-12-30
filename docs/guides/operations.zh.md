@@ -1,4 +1,4 @@
-<!-- source-hash: 56a14b64fe13 -->
+<!-- source-hash: 13dea02a4e44 -->
 
 # 运行、重载与监控
 
@@ -58,7 +58,7 @@ mv /srv/pacend/logs/access.log /srv/pacend/logs/access.log.1
 
 ## 权限
 
-以 root 启动服务模式并设置了 `user` 时，服务器会先以 root 身份打开端口、读取证书，再切换到指定用户。这个用户要能读取站点文件，也要能写日志。如果不是以 root 启动，`user` 会被忽略，并给出警告。
+以 root 启动服务模式并设置了 `user` 时，服务器会先以 root 身份打开端口、读取证书，再切换到指定用户。这个用户要能读取站点文件，也要能写日志。非 root 主进程遇到 `user` 默认会报错。使用 [`--compat-level policy`](../reference/nginx.zh.md#兼容级别) 后会给出警告，进程身份不变。
 
 安装后遇到的问题大多出在这里，所以请用真正的服务账户测试，不要用你自己的账户。
 

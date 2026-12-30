@@ -1,6 +1,6 @@
 #pragma once
 
-#include "syntax.hpp"
+#include "compatibility.hpp"
 #include <pace/http/app.hpp>
 
 namespace pacend
@@ -14,5 +14,6 @@ struct server
 };
 
 server configure(const std::vector<directive>& tree, const std::filesystem::path& file,
-                 const std::filesystem::path& prefix, bool supervised = false, std::shared_ptr<access_sink> log = {});
+                 const std::filesystem::path& prefix, const compatibility& compat, bool supervised = false,
+                 std::shared_ptr<access_sink> log = {});
 } // namespace pacend

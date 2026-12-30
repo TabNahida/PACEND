@@ -27,7 +27,7 @@ The macOS versions are build targets. They state which system interfaces the pro
 
 ## Download and verify
 
-Get the archive and the `.sha256` file with the same name from the [v0.1.0-alpha.2 release](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2). Verify before extracting, replacing `NAME` with your file name.
+Get the archive and the `.sha256` file with the same name from the [v0.1.0-alpha.3 release](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.3). Verify before extracting, replacing `NAME` with your file name.
 
 **Linux and FreeBSD**
 
@@ -77,15 +77,15 @@ The first lesson explains what you just started. Continue with [PACEND](tutorial
 
 ## Versions and the Windows worker limit
 
-The published v0.1.0-alpha.2 archives and the current source tree use different versions of PACE, the underlying HTTP library. The difference matters mostly on Windows.
+Alpha 3 enables multiple TCP workers in PACED for Windows.
 
 | | PACE version | TCP workers on Windows |
 |---|---|---|
 | v0.1.0-alpha.2 archives | 1.4.1 | Only `workers = 1`, which is the default |
-| Current `main` branch | 1.5.0-alpha.1 | Several workers. The first accepts connections and can hand each one to a less loaded worker before any data is read. |
+| v0.1.0-alpha.3 archives | 1.5.0-alpha.1 | Several workers. The first accepts connections and can hand each one to a less loaded worker before any data is read. |
 
 In both versions, HTTP/3 on Windows is handled by the first worker. Progress is tracked in [PACE #154](https://github.com/TabNahida/PACE/issues/154). The `workers = 1` limit applies to Windows only.
 
 To see what a binary contains, run `./pacend -v` or `./paced --features`. The latter prints the PACE version as `pace_version`.
 
-To use the newer PACE before the next release, [build from source](reference/build.md).
+**Upgrading PACEND from Alpha 2?** Recheck your Nginx configuration with `./nginx -t` before switching. Review the new [compatibility levels](reference/nginx.md#compatibility-levels). TOML configurations are unaffected.
