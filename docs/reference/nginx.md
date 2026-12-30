@@ -93,7 +93,7 @@ Related pages cover [static files and FastCGI](../guides/files.md), [Lua](../gui
 | `proxy_pass` | `http://` or `https://` with a fixed host | The only variable allowed is a trailing `$request_uri`. No Unix sockets. |
 | `upstream` | `server`, `least_conn`, `keepalive`, `keepalive_timeout` | All active servers need equal settings. No `backup`, `ip_hash`, `zone` or unequal `weight`. |
 | `proxy_http_version` | `1.1`, `2` | |
-| `proxy_set_header` | Name and value | [Forwarding headers](proxy.md) are generated as a group. |
+| `proxy_set_header` | Name and value | [Forwarding headers](proxy.md) are generated as a group. `Upgrade` and `Connection` require `behavior`. |
 | `proxy_hide_header`, `proxy_intercept_errors` | As in Nginx | |
 | `proxy_read_timeout` | A time, default 60s | Also covers connecting and sending |
 | `proxy_buffering`, `proxy_request_buffering` | `on`, `off` | The default differs. See [buffering](proxy.md). |
@@ -160,6 +160,8 @@ Some variables exist only in one place.
 ## Compatibility levels
 
 Since Alpha 3, PACEND rejects the differences below by default. Check with `-t` under the account that will start the service. The error names the file, line, actual behavior and lowest level that would allow the setting. Choose the lowest acceptable level. Each level includes all preceding rows.
+
+The check stops at the first difference. To see them all at once, run `-t` with `--compat-level policy`. It prints one warning per difference, each marked with the level it needs.
 
 | `--compat-level` | What else is allowed |
 |---|---|

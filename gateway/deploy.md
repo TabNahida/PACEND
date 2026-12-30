@@ -81,4 +81,4 @@ sudo systemctl start pacend-el7
 curl -fsS http://127.0.0.1:8080/health
 ```
 
-The last command should print `ok`. Because this is foreground mode, the configuration must not contain `user`, `pid` or `error_log`, and ports must be 1024 or higher, as in the bundled sample. To replace an existing Nginx service that uses those directives, follow the [migration guide](https://pacend.tab.homes/migration/nginx/).
+The last command should print `ok`. If your own configuration needs a [compatibility level](https://pacend.tab.homes/reference/nginx/#compatibility-levels), add the same `--compat-level` option to both the `ExecStartPre` and `ExecStart` lines of the unit. Because this is foreground mode, the configuration must not contain `user`, `pid` or `error_log`, and ports must be 1024 or higher, as in the bundled sample. To replace an existing Nginx service that uses those directives, follow the [migration guide](https://pacend.tab.homes/migration/nginx/).

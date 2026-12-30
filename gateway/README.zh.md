@@ -1,4 +1,4 @@
-<!-- source-hash: 5baa4d336ae5 -->
+<!-- source-hash: b71b704fa0ae -->
 
 # PACED · TOML 配置参考
 
@@ -46,16 +46,65 @@ balance = "least_connections"
 forwarded = "x_forwarded"
 ```
 
-记住四条规则，可以避开大部分错误。
+记住三条规则，可以避开大部分错误。
 
 - **顺序有影响。** `listen`、`workers` 这类配置必须写在第一个 `[表]` 之前。按 TOML 的规则，写在 `[tls]` 后面的内容都属于 `tls`。
 - **路径从配置文件算起。** 上面的 `public` 指 TOML 文件旁边的目录，和你在哪里执行命令无关。
-- **不认识的名字会报错。** 配置项拼错时 `check` 会失败，不会被忽略。
-- **每个代理或文件路由都属于它上方最近的 `[[site]]`。** 要服务另一个域名，就再写一个 `[[site]]`。
+- **不认识的名字会报错。** 配置项或表名写错时 `check` 会失败，不会被忽略。
+
+## 各个表如何组合
+
+表名是固定的。`site` 是网关规定的关键字，不是让你替换成自己站点名称的占位符。`[[abc]]` 加 `[[abc.proxy]]` 虽然符合 TOML 语法，网关却不认识，会报 `unknown_key`。区分不同站点靠的是 `hosts`。
+
+| 表 | 数量 | 用途 |
+|---|---|---|
+| `[tls]` | 最多一个 | 监听端口使用的证书 |
+| `[observability]` | 最多一个 | [指标与日志](observability.zh.md) |
+| `[[site]]` | 一个或多个 | 一个站点和它的主机名 |
+| `[site.tls]` | 每个站点最多一个 | 只用于这个站点的证书 |
+| `[[site.files]]` | 每个站点不限 | 提供文件的路由 |
+| `[[site.proxy]]` | 每个站点不限 | 转发请求的路由 |
+
+双方括号表示这个表可以重复，每写一次就增加一项。单方括号表示这个表只有一份。两种写法不能互换。
+
+以 `site.` 开头的表，属于它上方最近的 `[[site]]`。要增加站点，就再写一次 `[[site]]`，后面接上它自己的路由。下面的例子有两个站点，第二个站点有两条代理路由。
+
+```toml
+listen = "127.0.0.1:8080"
+
+[[site]]
+hosts = ["www.example.com", "example.com"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
+
+[[site]]
+hosts = ["api.example.com"]
+
+[[site.proxy]]
+prefix = "/v1"
+upstreams = ["http://127.0.0.1:9001"]
+
+[[site.proxy]]
+prefix = "/v2"
+upstreams = ["http://127.0.0.1:9002"]
+```
+
+站点和路由的先后顺序没有影响，网关是根据主机名和前缀来选择的。出现以下错误时，通常是结构写错了。
+
+| `check` 的报错 | 原因 |
+|---|---|
+| `unknown_key`，指向某个表 | 表名不存在，例如 `[[abc]]`，或者漏写了 `site.`，例如 `[[files]]` |
+| `unknown_key`，指向 `hosts` | `hosts` 写在了 `[[site.files]]` 或 `[[site.proxy]]` 后面，应当紧跟在 `[[site]]` 下面 |
+| `syntax_error`，指向 `[site]` 或 `[site.proxy]` | 应该用双方括号的地方写成了单方括号 |
+| `hosts: expected a nonempty array` | 站点没有写 `hosts`，或者路由写到了所属 `[[site]]` 的上方 |
+| `host name already belongs to a site` | 两个站点写了同一个主机名 |
+| `duplicate mount` | 同一站点的两条路由使用了相同的 `prefix` |
 
 ## 请求如何找到路由
 
-1. 先用 `Host` 请求头选站点，可以写完整域名，也可以写 `*.example.com` 这样的通配。没有站点列出这个主机名时，返回 404。
+1. 先用 `Host` 请求头选站点。完整域名优先于通配，较长的通配优先于较短的。`*.example.com` 匹配任意层级的子域名，但不包括 `example.com` 本身。没有站点列出这个主机名时，返回 404。
 2. 在站点内选最长的匹配 `prefix`，代理路由和文件路由一起比较。前缀按完整的路径段匹配，所以 `/api` 能匹配 `/api/users`，不会匹配 `/apiary`。
 3. 代理路由从 `upstreams` 中选一个源站，文件路由在 `directory` 下查找对应文件。
 
@@ -87,7 +136,7 @@ forwarded = "x_forwarded"
 
 ## TLS
 
-`[tls]` 写在监听配置之后、第一个站点之前。有这个表，端口就提供 HTTPS，没有则是明文 HTTP。HTTP/2 会自动协商。
+`[tls]` 写在监听配置之后的任意位置都可以。有这个表，端口就提供 HTTPS，没有则是明文 HTTP。HTTP/2 会自动协商。
 
 | 配置项 | 说明 |
 |---|---|

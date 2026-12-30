@@ -14,7 +14,18 @@ Point the `nginx` command from the archive at your real configuration. The leadi
 sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 ```
 
-This only reads files. It stops at the first unsupported directive and names the file and line. Look it up under [not supported](../reference/nginx.md) to see whether you can remove the line. If the error names a [compatibility level](../reference/nginx.md#compatibility-levels), first decide whether you need that behavior. For example, `--compat-level tuning` lets you keep `sendfile on` with a warning. Repeat the flag in the service startup command. A symlink alone uses `strict`.
+This only reads files. It stops at the first problem and names the file and line. There are two kinds.
+
+- **`unknown or misplaced directive`** · PACEND does not have this directive. Look it up under [not supported](../reference/nginx.md#not-supported) to see whether you can remove the line.
+- **`To accept this difference, specify --compat-level …`** · PACEND knows the directive but behaves differently from Nginx. Expect this with most existing configurations, because even `sendfile on` counts.
+
+To see all differences of the second kind together, allow them for one check.
+
+```sh
+sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf --compat-level policy
+```
+
+Each warning starts with the level it needs, such as `[tuning]`. Read what it says, remove the lines you do not need, and note the highest level that remains. This is your [compatibility level](../reference/nginx.md#compatibility-levels). You will pass it to every check and to the service. If nothing remains, you do not need the option.
 
 If your site depends on something without a replacement, keep Nginx for it.
 
@@ -22,7 +33,7 @@ If your site depends on something without a replacement, keep Nginx for it.
 
 **Step 1** · Copy the whole configuration directory. In the copy, change the `listen` ports to free ones above 1024, set `pid` and the log files to new paths, and correct any `include` with an absolute path. Create the directories for the PID file and the logs, because the check does not notice when they are missing.
 
-**Step 2** · Start the copy with the same account that will run the service later.
+**Step 2** · Start the copy with the same account that will run the service later. Add your `--compat-level` to both commands if you need one.
 
 ```sh
 ./nginx -t -p /srv/pacend-test -c nginx.conf
@@ -47,7 +58,7 @@ The master process, the PID file and the signals work like those of Nginx, so yo
 sudo install -m 755 pacend /usr/local/bin/pacend
 ```
 
-In the service definition, replace the Nginx program with `/usr/local/bin/pacend --nginx` and state the paths explicitly with `-p` and `-c`. `nginx -V` prints both for your current installation. Then stop Nginx and start the changed service. Both cannot use the same ports at once, so expect a short interruption.
+In the service definition, replace the Nginx program with `/usr/local/bin/pacend --nginx` and state the paths explicitly with `-p` and `-c`. `nginx -V` prints both for your current installation. Add your `--compat-level` here as well, also to a check that runs before startup. A link named `nginx` cannot carry the option and always uses `strict`. Then stop Nginx and start the changed service. Both cannot use the same ports at once, so expect a short interruption.
 
 Finally check that PACEND is answering. `/usr/local/bin/pacend --nginx -V` shows the version, and the error log should be free of new messages.
 
@@ -80,4 +91,6 @@ xmake run pacend --nginx -V
 
 ## What has been tested
 
-The Debian 13 package configuration for Nginx 1.26.3 ran unchanged with its default site on port 80, over IPv4 and IPv6, including a reload as `www-data`. The example configuration from the Nginx 1.28.0 source passed the check and served its pages. Configurations with additional modules need their own test.
+The following was tested before Alpha 3 introduced strict checking. The configuration files need no edits, but they contain `sendfile on` and now need a compatibility level. For the Nginx source example that is `tuning`. For the Debian package, use the method from step 1 to find it.
+
+The Debian 13 package configuration for Nginx 1.26.3 ran with its default site on port 80, over IPv4 and IPv6, including a reload as `www-data`. The example configuration from the Nginx 1.28.0 source passed the check and served its pages. Configurations with additional modules need their own test.

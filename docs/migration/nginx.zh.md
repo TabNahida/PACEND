@@ -1,4 +1,4 @@
-<!-- source-hash: 556cc2eee5d9 -->
+<!-- source-hash: 2e4f1f30b2e2 -->
 
 # 从 Nginx 迁移
 
@@ -16,7 +16,18 @@
 sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 ```
 
-这一步只读取文件。遇到第一条不支持的指令时会停下，并给出文件名和行号。可以在[不支持的指令](../reference/nginx.zh.md)中查找，确认能否删除。如果报错里列出了[兼容级别](../reference/nginx.zh.md#兼容级别)，请先确认能否接受实际行为。例如，`--compat-level tuning` 可以让 `sendfile on` 留在配置里并给出警告。服务启动命令也要带上这个选项。只替换软链接仍会使用 `strict`。
+这一步只读取文件，遇到第一个问题就会停下，并给出文件名和行号。问题分两种。
+
+- **`unknown or misplaced directive`** · PACEND 没有这条指令。可以在[不支持的指令](../reference/nginx.zh.md#不支持的指令)中查找，确认能否删除。
+- **`To accept this difference, specify --compat-level …`** · PACEND 认识这条指令，但行为和 Nginx 不同。多数现有配置都会遇到，因为连 `sendfile on` 也算在内。
+
+想一次看到第二种的全部差异，可以在校验时临时放行。
+
+```sh
+sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf --compat-level policy
+```
+
+每条警告开头都标着所需的级别，例如 `[tuning]`。看清楚说明，删掉不需要的行，再记下剩余警告中最高的级别，这就是你要用的[兼容级别](../reference/nginx.zh.md#兼容级别)。之后每次校验和启动服务都要带上它。如果没有剩余警告，就不需要这个选项。
 
 如果站点依赖某个没有替代办法的功能，这部分就继续使用 Nginx。
 
@@ -24,7 +35,7 @@ sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 
 **第 1 步** · 复制整个配置目录。在副本中，把 `listen` 改成 1024 以上的空闲端口，把 `pid` 和日志文件改到新的路径，并修正使用绝对路径的 `include`。PID 文件和日志所在的目录要提前建好，缺少时校验不会提示。
 
-**第 2 步** · 用将来运行服务的账户启动副本。
+**第 2 步** · 用将来运行服务的账户启动副本。如果需要兼容级别，两条命令都加上 `--compat-level`。
 
 ```sh
 ./nginx -t -p /srv/pacend-test -c nginx.conf
@@ -49,7 +60,7 @@ sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
 sudo install -m 755 pacend /usr/local/bin/pacend
 ```
 
-在服务定义中，把 Nginx 程序换成 `/usr/local/bin/pacend --nginx`，并用 `-p` 和 `-c` 明确写出路径，当前安装使用的值可以用 `nginx -V` 查看。然后停止 Nginx，启动修改后的服务。两者不能同时使用相同的端口，所以会有短暂的中断。
+在服务定义中，把 Nginx 程序换成 `/usr/local/bin/pacend --nginx`，并用 `-p` 和 `-c` 明确写出路径，当前安装使用的值可以用 `nginx -V` 查看。这里同样要加上 `--compat-level`，启动前的校验命令也一样。只把 `nginx` 换成链接时没法附带选项，会始终使用 `strict`。然后停止 Nginx，启动修改后的服务。两者不能同时使用相同的端口，所以会有短暂的中断。
 
 最后确认响应请求的是 PACEND。`/usr/local/bin/pacend --nginx -V` 会显示版本，错误日志中不应出现新的消息。
 
@@ -82,4 +93,6 @@ xmake run pacend --nginx -V
 
 ## 已经测试过的配置
 
-Debian 13 软件包中 Nginx 1.26.3 的配置和默认站点，不经修改就能在 80 端口运行，IPv4 和 IPv6 都正常，也测试了以 `www-data` 身份重载。Nginx 1.28.0 源码中的示例配置通过了校验，并能正常返回页面。使用其他模块的配置需要自行测试。
+以下测试是在 Alpha 3 引入严格校验之前做的。配置文件本身不用修改，但其中含有 `sendfile on`，现在需要指定兼容级别。Nginx 源码示例需要 `tuning`，Debian 软件包请用第 1 节的方法确认。
+
+Debian 13 软件包中 Nginx 1.26.3 的配置和默认站点能在 80 端口运行，IPv4 和 IPv6 都正常，也测试了以 `www-data` 身份重载。Nginx 1.28.0 源码中的示例配置通过了校验，并能正常返回页面。使用其他模块的配置需要自行测试。

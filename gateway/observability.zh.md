@@ -1,10 +1,10 @@
-<!-- source-hash: 6ccfb68d3915 -->
+<!-- source-hash: 70dad0b42155 -->
 
 # 指标与访问日志
 
 [English](observability.md) · [TOML 配置参考](README.zh.md) · [代理教程](tutorial.zh.md)
 
-网关可以提供 Prometheus 指标，也可以为每个请求写一行 JSON 日志。两者默认关闭，在第一个站点之前加上 `[observability]` 表即可开启。本页适用于 PACED，以及用 PACEND 运行 TOML 的情况。使用 Nginx 配置时，请看[运行与重载](https://pacend.tab.homes/zh/guides/operations/)。
+网关可以提供 Prometheus 指标，也可以为每个请求写一行 JSON 日志。两者默认关闭，在全局配置之后加上 `[observability]` 表即可开启。本页适用于 PACED，以及用 PACEND 运行 TOML 的情况。使用 Nginx 配置时，请看[运行与重载](https://pacend.tab.homes/zh/guides/operations/)。
 
 ```toml
 [observability]

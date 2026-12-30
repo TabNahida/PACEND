@@ -1,4 +1,4 @@
-<!-- source-hash: 13dea02a4e44 -->
+<!-- source-hash: 0496c1ad750d -->
 
 # 运行、重载与监控
 
@@ -26,6 +26,8 @@
 ./nginx -t -p /srv/pacend -c conf/nginx.conf &&
   ./nginx -p /srv/pacend -c conf/nginx.conf -s reload
 ```
+
+如果启动时使用了 `--compat-level`，校验命令也要带上相同的选项。否则校验会比重载更严格，因为重载始终沿用启动时的级别。
 
 新配置会在另一个进程中启动，准备好以后接管新连接，旧进程处理完手上的请求再退出。这段时间里两个进程都会占用内存。
 

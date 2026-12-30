@@ -25,6 +25,8 @@ Use the same prefix and configuration as at startup, because they identify the r
   ./nginx -p /srv/pacend -c conf/nginx.conf -s reload
 ```
 
+If the server was started with `--compat-level`, add the same option to the `-t` command. Otherwise the check is stricter than the reload itself, which always uses the level from startup.
+
 The new configuration starts in a separate process. Once it is ready, it takes over new connections, and the old process finishes its requests and exits. During that time both use memory.
 
 **The reload command succeeds even if the new configuration cannot start.** It only delivers the signal. In that case the old configuration keeps running and the error log contains `reload failed, keeping previous configuration`. Check the log after each reload and request a page that you changed.

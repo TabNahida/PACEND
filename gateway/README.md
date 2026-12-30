@@ -44,16 +44,65 @@ balance = "least_connections"
 forwarded = "x_forwarded"
 ```
 
-Four rules explain most mistakes.
+Three rules explain most mistakes.
 
 - **Order matters.** Settings such as `listen` and `workers` must come before the first `[table]`. In TOML, anything after `[tls]` belongs to `tls`.
 - **Paths start at the configuration file.** `public` above is a directory next to the TOML file, regardless of where you run the command.
-- **Unknown names are errors.** A misspelled setting fails `check` instead of being ignored.
-- **Every proxy or files table belongs to the `[[site]]` above it.** Start another `[[site]]` for another host name.
+- **Unknown names are errors.** A misspelled setting or table fails `check` instead of being ignored.
+
+## How the tables fit together
+
+Table names are fixed. `site` is a keyword of the gateway, not a placeholder for the name of your website. `[[abc]]` with `[[abc.proxy]]` is valid TOML, but the gateway rejects it with `unknown_key`. What tells your sites apart is `hosts`.
+
+| Table | How many | Purpose |
+|---|---|---|
+| `[tls]` | One at most | Certificate for the listener |
+| `[observability]` | One at most | [Metrics and logs](observability.md) |
+| `[[site]]` | One or more | A website and its host names |
+| `[site.tls]` | One at most per site | A certificate for this site only |
+| `[[site.files]]` | Any number per site | A route that serves files |
+| `[[site.proxy]]` | Any number per site | A route that forwards requests |
+
+Double brackets mark a table that may be repeated, and each one adds an entry. Single brackets mark a table that exists once. The two are not interchangeable.
+
+A `site.` table belongs to the nearest `[[site]]` above it. To add a website, write `[[site]]` again, followed by its own routes. This example has two sites, and the second one has two proxy routes.
+
+```toml
+listen = "127.0.0.1:8080"
+
+[[site]]
+hosts = ["www.example.com", "example.com"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
+
+[[site]]
+hosts = ["api.example.com"]
+
+[[site.proxy]]
+prefix = "/v1"
+upstreams = ["http://127.0.0.1:9001"]
+
+[[site.proxy]]
+prefix = "/v2"
+upstreams = ["http://127.0.0.1:9002"]
+```
+
+Sites and routes may be in any order, because the gateway chooses them by host name and prefix. These errors point to a mistake in the structure.
+
+| Error from `check` | Cause |
+|---|---|
+| `unknown_key` at a table | The table name does not exist, such as `[[abc]]`, or `site.` is missing, as in `[[files]]`. |
+| `unknown_key` at `hosts` | `hosts` comes after `[[site.files]]` or `[[site.proxy]]`. Put it directly below `[[site]]`. |
+| `syntax_error` at `[site]` or `[site.proxy]` | Single brackets were used where double ones are needed. |
+| `hosts: expected a nonempty array` | The site has no `hosts`, or a route stands above its `[[site]]`. |
+| `host name already belongs to a site` | Two sites list the same name. |
+| `duplicate mount` | Two routes of one site have the same `prefix`. |
 
 ## How a request finds its route
 
-1. The `Host` header selects a site. Exact names and patterns such as `*.example.com` both work. A host that no site lists gets a 404.
+1. The `Host` header selects a site. An exact name takes precedence over a pattern, and a longer pattern over a shorter one. `*.example.com` covers subdomains at any depth, but not `example.com` itself. A host that no site lists gets a 404.
 2. Within the site, the longest matching `prefix` wins, whether it belongs to a proxy or a files route. Prefixes match whole path segments, so `/api` matches `/api/users` but not `/apiary`.
 3. A proxy route picks one of its `upstreams`. A files route looks for the path below its `directory`.
 
@@ -85,7 +134,7 @@ The timeouts are whole milliseconds from 1 to 86400000, which is one day.
 
 ## TLS
 
-Put `[tls]` after the listener settings and before the first site. With this table the listener serves HTTPS, and without it cleartext HTTP. HTTP/2 is negotiated automatically.
+`[tls]` may stand anywhere below the listener settings. With this table the listener serves HTTPS, and without it cleartext HTTP. HTTP/2 is negotiated automatically.
 
 | Setting | Meaning |
 |---|---|

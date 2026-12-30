@@ -11,7 +11,9 @@ Find your symptom below. Always test with the same program, configuration and ac
 | `unknown or misplaced directive` | PACEND does not know the directive, or it is in the wrong block. [Look it up](reference/nginx.md). |
 | The same message for `user`, `pid`, `error_log` or `log_format` | These need [service mode](pacend/README.md). Use `./nginx` instead of `./pacend`. |
 | The same message for a TOML file | Use `./pacend run -c FILE`. Without `run`, PACEND expects an Nginx configuration. |
-| `unknown_key` | A setting in the TOML file is misspelled, or a general setting comes after a `[table]`. |
+| `To accept this difference, specify --compat-level …` | Since Alpha 3, PACEND rejects settings it cannot apply as written. Remove the line, or allow it with a [compatibility level](reference/nginx.md#compatibility-levels). |
+| `unknown_key` | A name in the TOML file is misspelled, a general setting comes after a `[table]`, or you replaced a [fixed table name](../gateway/README.md#how-the-tables-fit-together) such as `site`. |
+| `syntax_error` at `[site]` | Repeatable tables need double brackets, as in `[[site]]`. |
 | A file, directory or certificate is not found | The path starts [at a different directory](reference/cli.md) than you expect. |
 | The check succeeds, but the start fails | The port is in use, or a log or PID directory is missing or not writable. The check does not test these. |
 | `workers` is rejected on Windows | Check the [installed version](install.md). Windows builds of Alpha 2 require `workers = 1`. Alpha 3 supports multiple TCP workers. |

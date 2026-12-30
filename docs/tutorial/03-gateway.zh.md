@@ -1,4 +1,4 @@
-<!-- source-hash: d3fa377cd381 -->
+<!-- source-hash: 8e93824e3800 -->
 
 # PACED 第一课 · 启动站点，验证 Host 匹配
 
@@ -25,8 +25,8 @@ directory = "public"
 ```
 
 - `listen` 是监听的地址和端口，`workers` 是线程数。它们对整个网关生效，所以写在第一个表之前。
-- `[[site]]` 开始一个站点，`hosts` 列出它响应哪些主机名。
-- `[[site.files]]` 对外提供 `public` 目录，这个目录就在 TOML 文件旁边。
+- `[[site]]` 开始一个站点，`hosts` 列出它响应哪些主机名。`site` 这个词是固定的，不要换成自己起的名字。
+- `[[site.files]]` 给上方的站点添加一条路由。这里对外提供 `public` 目录，它就在 TOML 文件旁边。
 
 ## 2. 校验并启动
 
@@ -81,8 +81,43 @@ directory = "public"
 
 改用 `local.toml` 重新校验并启动，再发送第二个请求，这次会返回 200。
 
-## 5. 故意写错
+## 5. 给新主机名单独的站点
 
-停止网关，把 `local.toml` 中的 `directory` 改成 `directori`，再执行 `check`。错误信息会指出这个名字的位置。改回来以后，再把 `"public"` 改成 `"missing"`。这次 `check` 会提示目录有问题，因为它还会确认配置引用的文件确实存在。
+到目前为止，两个主机名显示的是同一个页面。要让 `other.invalid` 有自己的内容，先在 `public` 旁边创建 `second` 目录，里面放一个 `index.html`，内容只写 `second`。然后修改 `local.toml`。
+
+```toml
+listen = "127.0.0.1:8080"
+workers = 1
+
+[[site]]
+hosts = ["localhost", "127.0.0.1"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
+
+[[site]]
+hosts = ["other.invalid"]
+
+[[site.files]]
+prefix = "/"
+directory = "second"
+```
+
+第二个站点同样以 `[[site]]` 开头，双方括号的意思就是"再来一个"。每个 `[[site.files]]` 都属于它上方的 `[[site]]`，所以两条路由虽然都写了 `/`，也不会冲突。
+
+校验并重启，再发送第 3 步的两个请求。第一个仍然返回原来的页面，第二个现在返回 `second`。
+
+## 6. 故意写错
+
+停止网关，每次只做下面的一处修改，然后执行 `check`。试下一处之前，先把上一处改回来。
+
+| 修改 `local.toml` | `check` 的提示 |
+|---|---|
+| 把第二个 `[[site]]` 改成 `[[abc]]` | `unknown_key`。只能使用[参考页列出的表名](../../gateway/README.zh.md#各个表如何组合)。 |
+| 把 `directory` 改成 `directori` | `unknown_key`，并指出拼错的位置 |
+| 把 `"public"` 改成 `"missing"` | `No such file or directory` |
+
+最后一种情况说明，`check` 不只是读取 TOML 文件，还会确认配置引用的目录确实存在。
 
 **下一课** · [配置代理，排查 502](../../gateway/tutorial.zh.md)

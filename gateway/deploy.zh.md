@@ -1,4 +1,4 @@
-<!-- source-hash: d19f93dbdfbf -->
+<!-- source-hash: f32dc664c08a -->
 
 # 用 systemd 管理服务
 
@@ -83,4 +83,4 @@ sudo systemctl start pacend-el7
 curl -fsS http://127.0.0.1:8080/health
 ```
 
-最后一条命令应当输出 `ok`。这里用的是前台模式，所以配置中不能出现 `user`、`pid` 或 `error_log`，端口也要在 1024 或以上，自带的示例已经满足这些要求。如果要替换的 Nginx 服务用到了这些指令，请按[迁移指南](https://pacend.tab.homes/zh/migration/nginx/)操作。
+最后一条命令应当输出 `ok`。如果你自己的配置需要[兼容级别](https://pacend.tab.homes/zh/reference/nginx/#兼容级别)，要在服务文件的 `ExecStartPre` 和 `ExecStart` 两行都加上相同的 `--compat-level` 选项。这里用的是前台模式，所以配置中不能出现 `user`、`pid` 或 `error_log`，端口也要在 1024 或以上，自带的示例已经满足这些要求。如果要替换的 Nginx 服务用到了这些指令，请按[迁移指南](https://pacend.tab.homes/zh/migration/nginx/)操作。

@@ -1,4 +1,4 @@
-<!-- source-hash: 74556cb2ee28 -->
+<!-- source-hash: 8868961b71e4 -->
 
 # Nginx 指令
 
@@ -95,7 +95,7 @@
 | `proxy_pass` | `http://` 或 `https://` 加固定主机 | 唯一能用的变量是末尾的 `$request_uri`。不支持 Unix 套接字。 |
 | `upstream` | `server`、`least_conn`、`keepalive`、`keepalive_timeout` | 启用的服务器设置必须相同。不支持 `backup`、`ip_hash`、`zone` 和不同的 `weight`。 |
 | `proxy_http_version` | `1.1`、`2` | |
-| `proxy_set_header` | 名称和值 | [转发头](proxy.zh.md)会作为一组统一生成 |
+| `proxy_set_header` | 名称和值 | [转发头](proxy.zh.md)会作为一组统一生成。`Upgrade` 和 `Connection` 需要 `behavior`。 |
 | `proxy_hide_header`、`proxy_intercept_errors` | 与 Nginx 相同 | |
 | `proxy_read_timeout` | 时间，默认 60s | 连接和发送阶段也计算在内 |
 | `proxy_buffering`、`proxy_request_buffering` | `on`、`off` | 默认行为不同，见[缓冲](proxy.zh.md) |
@@ -162,6 +162,8 @@ PACEND 没有 HTTP 认证功能，所以 `$remote_user` 始终为空。`$cookie_
 ## 兼容级别
 
 从 Alpha 3 起，PACEND 默认拒绝下表中的差异。请用实际启动服务的账号运行 `-t`。报错会指出文件、行号、实际行为和允许该设置的最低级别。每一级都包含前面的级别，请只放宽到能接受的那一级。
+
+校验遇到第一处差异就会停下。想一次看到全部差异，可以给 `-t` 加上 `--compat-level policy`，它会为每处差异输出一条警告，并标出所需的级别。
 
 | `--compat-level` | 这一级额外允许的差异 |
 |---|---|

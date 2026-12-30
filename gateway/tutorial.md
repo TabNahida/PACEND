@@ -56,7 +56,8 @@ strip_prefix = true
 upstreams = ["http://127.0.0.1:9001"]
 ```
 
-- The site has two routes. A request for `/api/…` matches both prefixes, and the longer one wins.
+- The site has two routes. Both tables start with `site.` because they belong to the `[[site]]` above them. These names are [fixed](README.md#how-the-tables-fit-together).
+- A request for `/api/…` matches both prefixes, and the longer one wins.
 - `strip_prefix` removes `/api` before forwarding, because the origin knows nothing about that prefix.
 - `[observability]` opens a second port for health checks and metrics and writes an access log.
 - `public` and `access.jsonl` are relative to the TOML file, so both are in `demo`.

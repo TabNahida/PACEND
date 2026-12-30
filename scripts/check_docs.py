@@ -69,7 +69,7 @@ def check_pairs(stamp):
 def check_examples(binary, pages):
     with tempfile.TemporaryDirectory() as work:
         base = Path(work)
-        for name in ("html", "public"):
+        for name in ("html", "public", "second"):
             (base / name).mkdir()
             (base / name / "index.html").write_text("ok\n")
         for name in ("localhost.pem", "localhost-key.pem", "ca.pem"):

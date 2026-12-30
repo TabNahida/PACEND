@@ -2,7 +2,7 @@
 
 [简体中文](observability.zh.md) · [TOML reference](README.md) · [Proxy lesson](tutorial.md)
 
-The gateway can publish Prometheus metrics and write one JSON line per request. Both are off until you add an `[observability]` table before the first site. This applies to PACED and to PACEND when it runs a TOML file. For Nginx configurations, see [run and reload](https://pacend.tab.homes/guides/operations/).
+The gateway can publish Prometheus metrics and write one JSON line per request. Both are off until you add an `[observability]` table below the general settings. This applies to PACED and to PACEND when it runs a TOML file. For Nginx configurations, see [run and reload](https://pacend.tab.homes/guides/operations/).
 
 ```toml
 [observability]

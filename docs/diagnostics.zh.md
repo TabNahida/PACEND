@@ -1,4 +1,4 @@
-<!-- source-hash: 9d6646878864 -->
+<!-- source-hash: e59ad77b55f7 -->
 
 # 故障排查
 
@@ -13,7 +13,9 @@
 | `unknown or misplaced directive` | PACEND 不认识这条指令，或者它写错了位置，可以[查指令表](reference/nginx.zh.md) |
 | `user`、`pid`、`error_log` 或 `log_format` 出现同样的提示 | 这些指令需要[服务模式](pacend/README.zh.md)，请用 `./nginx` 代替 `./pacend` |
 | TOML 文件出现同样的提示 | 使用 `./pacend run -c FILE`。不写 `run` 时，PACEND 会按 Nginx 配置解析。 |
-| `unknown_key` | TOML 中的配置项拼写有误，或者全局配置写到了某个 `[表]` 后面 |
+| `To accept this difference, specify --compat-level …` | 从 Alpha 3 起，PACEND 会拒绝无法按原意执行的设置。可以删掉这一行，或者用[兼容级别](reference/nginx.zh.md#兼容级别)放行。 |
+| `unknown_key` | TOML 中的名称拼写有误，全局配置写到了某个 `[表]` 后面，或者把 `site` 这样的[固定表名](../gateway/README.zh.md#各个表如何组合)换成了别的 |
+| `syntax_error`，指向 `[site]` | 可以重复的表要用双方括号，写成 `[[site]]` |
 | 找不到文件、目录或证书 | 相对路径的[起始目录](reference/cli.zh.md)和你想的不同 |
 | 校验通过，启动却失败 | 端口被占用，或者日志、PID 所在的目录不存在或不可写。校验不检查这些。 |
 | Windows 上不接受 `workers` 的值 | 检查[安装版本](install.zh.md)。Windows 版 Alpha 2 要求 `workers = 1`，Alpha 3 支持多个 TCP worker。 |

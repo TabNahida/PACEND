@@ -1,4 +1,4 @@
-<!-- source-hash: 03d9b4a04e91 -->
+<!-- source-hash: e489a652a575 -->
 
 # PACED 第二课 · 配置代理，排查 502
 
@@ -58,7 +58,8 @@ strip_prefix = true
 upstreams = ["http://127.0.0.1:9001"]
 ```
 
-- 这个站点有两条路由。`/api/…` 同时匹配两个前缀，较长的那个优先。
+- 这个站点有两条路由。两个表都以 `site.` 开头，表示它们属于上方的 `[[site]]`，这些名称是[固定的](README.zh.md#各个表如何组合)。
+- `/api/…` 同时匹配两个前缀，较长的那个优先。
 - `strip_prefix` 会在转发前去掉 `/api`，因为源站并不知道有这个前缀。
 - `[observability]` 另开一个端口，用于健康检查和指标，同时写访问日志。
 - `public` 和 `access.jsonl` 都相对于 TOML 文件，所以都在 `demo` 目录里。
