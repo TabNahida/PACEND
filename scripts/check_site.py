@@ -15,8 +15,13 @@ class Page(HTMLParser):
         self.links = set()
         self.languages = {}
         self.canonical = None
+        self.title = ""
         self.feed(path.read_text(encoding="utf-8"))
         self.close()
+
+    def handle_data(self, data):
+        if self.lasttag == "title" and data.strip():
+            self.title = data.strip()
 
     def handle_starttag(self, tag, attrs):
         props = dict(attrs)
@@ -40,6 +45,8 @@ def check(root):
         for entry in ("", "pacend/", "paced/"):
             if language + entry not in pages:
                 errors.append(f"Missing entry point /{language}{entry}")
+            elif entry and not pages[language + entry].title.startswith(entry.rstrip("/").upper()):
+                errors.append(f"Missing product title on /{language}{entry}")
     for path, page in pages.items():
         base = ORIGIN + path
         if page.canonical != base:

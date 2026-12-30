@@ -20,6 +20,9 @@ def on_page_read_source(page, config):
 
 
 def on_page_markdown(markdown, page, config, files):
+    # MkDocs derives the page title from the first element. The translation
+    # stamp belongs in the source only, before the first heading.
+    markdown = re.sub(r"\A<!-- source-hash: [0-9a-f]{12} -->\s*", "", markdown)
     source = page.file.src_uri
     base = posixpath.dirname(source)
     if base != "gateway":
