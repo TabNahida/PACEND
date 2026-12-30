@@ -26,10 +26,6 @@ import unittest
 CERTS = Path(__file__).resolve().parents[1] / "certs"
 
 
-def workers(count):
-    return f"workers = {1 if os.name == 'nt' else count}\n"
-
-
 def drain(process, event=signal.SIGTERM):
     # PACE handles CTRL_BREAK as an interrupt. TerminateProcess would skip shutdown.
     process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else event)
@@ -204,8 +200,7 @@ class Gateway(unittest.TestCase):
 
     def test_config(self):
         good = self.listen + self.site + self.proxy
-        if os.name == "nt":
-            self.check("workers = 2\n" + good, "Windows requires workers = 1")
+        self.check("workers = 2\n" + good)
         for content, message in [
             ("[oops", "config.toml"),
             ("workers = 1\nworkers = 2\n" + good, "workers"),
@@ -260,7 +255,7 @@ class Gateway(unittest.TestCase):
         except OSError:
             self.skipTest("IPv6 loopback unavailable")
         with origin() as upstream:
-            config = f'listen = "[::1]:{self.port}"\n' + workers(2) + self.site
+            config = f'listen = "[::1]:{self.port}"\nworkers = 2\n' + self.site
             with self.run_server(config + self.proxy.replace("9001", str(upstream.server_port)), "::1"):
                 with contextlib.closing(http.client.HTTPConnection("::1", self.port, timeout=5)) as client:
                     self.assertTrue(self.get(client, "/api/items").endswith(" /api/items"))
@@ -517,7 +512,7 @@ class Gateway(unittest.TestCase):
         options = f'[observability]\nlisten = "127.0.0.1:{port}"\naccess_log = "access.jsonl"\n'
         log = self.path.parent / "access.jsonl"
         with origin() as a:
-            config = self.listen + workers(2) + options + self.site + self.proxy.replace("9001", str(a.server_port))
+            config = self.listen + "workers = 2\n" + options + self.site + self.proxy.replace("9001", str(a.server_port))
             self.check(config)
             self.assertFalse(log.exists())
             for setting in ('listen = "0.0.0.0:8000"', 'listen = "[::]:8000"',
@@ -598,7 +593,7 @@ class Gateway(unittest.TestCase):
             self.assertNotIn("listening on", result.stdout)
 
     def test_concurrent_log_batches(self):
-        config = self.listen + workers(4) + self.log_config + "queue_capacity = 1024\n"
+        config = self.listen + "workers = 4\n" + self.log_config + "queue_capacity = 1024\n"
         clients = [self.client() for _ in range(8)]
         # Exercise owned paths, JSON escapes and ordering across batches.
         paths = [[f'/missing/{i}/"quoted"\\path/{j}' for j in range(81)] for i in range(len(clients))]

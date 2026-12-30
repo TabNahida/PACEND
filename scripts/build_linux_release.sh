@@ -39,7 +39,7 @@ done
 sed -i 's/return (void \*)e + e->target_offset;/return (struct xt_entry_target *)((char *)e + e->target_offset);/' \
     "$inc/linux/netfilter_ipv6/ip6_tables.h"
 
-# Supply the missing libc wrapper for PACE 1.4.1 in this private sysroot only.
+# Supply the missing libc wrapper for PACE in this private sysroot only.
 if [[ ! -f $inc/sys/random.h ]]; then
     cp scripts/glibc217/random.h "$inc/sys/random.h"
 fi

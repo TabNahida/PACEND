@@ -60,7 +60,7 @@ if is_plat("windows") then
     set_encodings("utf-8")
     set_runtimes(is_mode("debug") and "MTd" or "MT")
 end
-local pace_revision = "1.4.1"
+local pace_revision = "1.5.0-alpha.1"
 add_requires("tab-repo@pace " .. pace_revision, {alias = "pace", configs = {
     cxxstandard = "cxx23", dns = full, tls = full, http2 = full, http3 = full,
     http_client = false, webtransport = false, websocket = false,

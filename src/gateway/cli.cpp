@@ -425,13 +425,6 @@ void configure(http::app& app, http::run_options& options, const fs::path& path,
         monitor.configure(app, std::move(settings));
     }
     options.workers = number(root.workers, "workers", 1, 256);
-#ifdef _WIN32
-    // PACE binds one TCP listener per worker using SO_REUSEPORT.
-    if (options.workers != 1)
-    {
-        invalid("workers", "Windows requires workers = 1");
-    }
-#endif
     options.drain_timeout = duration(root.drain_timeout_ms, "drain_timeout_ms", *options.drain_timeout);
     const bool http3 = root.http3;
     if (http3 && !root.tls)
