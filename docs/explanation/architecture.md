@@ -1,20 +1,31 @@
-# How a request reaches PACE
+# How PACEND works
 
 [简体中文](architecture.zh.md) · [Documentation](../README.md)
 
-[main.cpp](../../src/main.cpp) selects the integrated entry point. A compatibility name or `--nginx` selects the service controller. The gateway commands select TOML. Other integrated invocations use foreground Nginx configuration. Standalone packages build just the [gateway](../../src/gateway/) path.
+This page is for contributors and for anyone who wants to know what happens between a configuration file and a response. PACEND contains no HTTP implementation of its own. It translates configurations into calls to [PACE](https://github.com/TabNahida/PACE), which handles connections, protocols and proxying.
 
-## Configuration becomes a service
+## From configuration to server
 
-| Stage | Responsibility |
-|---|---|
-| [Syntax](../../src/syntax.cpp) → [configuration](../../src/config.cpp) | Parse Nginx blocks, resolve includes and validate directive combinations before listening. |
-| [Routes](../../src/routes.cpp) and [variables](../../src/variables.cpp) | Translate locations into handlers. Resolve request-dependent values such as `map` when the request is available. |
-| [TOML gateway](../../src/gateway/) | Read typed settings with Glaze and configure sites, proxy options and observers directly. |
-| [PACE](https://github.com/TabNahida/PACE) | Run worker threads, negotiate protocols, manage origin connections and apply flow control. |
+| Step | Where | What happens |
+|---|---|---|
+| 1. Choose a mode | [main.cpp](../../src/main.cpp) | The program name and first argument select foreground, service or TOML. PACED contains only the TOML part. |
+| 2. Parse | [syntax.cpp](../../src/syntax.cpp), [gateway/](../../src/gateway/) | Nginx files become a tree of directives, with includes resolved. TOML is read into typed settings. |
+| 3. Validate | [config.cpp](../../src/config.cpp) | Every directive and combination is checked. Unknown ones are errors. |
+| 4. Build routes | [routes.cpp](../../src/routes.cpp), [variables.cpp](../../src/variables.cpp) | Each location becomes a handler. Values that depend on a request, such as a `map`, are prepared for later evaluation. |
+| 5. Serve | PACE | Ports are opened and worker threads begin accepting connections. |
 
-## Lifetime and cost
+`-t` and `check` stop after step 4. This is why they never open a port, and why they cannot notice that a port is already taken.
 
-The [compatibility master](../../src/master.cpp) locks the PID file and starts a serving child. One child hosts multiple PACE threads. On reload the master waits for readiness before draining the previous child. Allow for both generations' memory and connections during overlap.
+## Processes and threads
 
-For an ordinary proxy, keep forwarding and backpressure in PACE. Check [buffering eligibility](../reference/proxy.md) before adding response transformations. When upgrading the library, retest streaming in [routes](../../src/routes.cpp) and [access logs](../../src/access_log.cpp) together, including truncated responses.
+In the foreground there is one process, and its workers are threads.
+
+In service mode a [master process](../../src/master.cpp) holds the PID file and starts a child that serves requests. A reload starts a second child with the new configuration. The master waits until the new child is ready and only then lets the old one finish. If the new child fails to start, the old one continues. During the change, both need memory and connections.
+
+This differs from Nginx, where each worker is a process. A crash in one worker thread therefore affects the whole child.
+
+## Where the work happens in a proxy
+
+For a plain proxy location, data passes through PACE without being touched by PACEND, and PACE slows down reading from the origin if the client is slow. Features that need the entire response, such as gzip or caching, make PACEND buffer it first. The [proxy page](../reference/proxy.md) lists them.
+
+When you change this area or update PACE, test streaming together with [access logs](../../src/access_log.cpp), including responses that the origin cuts off. Those paths depend on each other most.

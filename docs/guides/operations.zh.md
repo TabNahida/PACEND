@@ -1,40 +1,82 @@
-<!-- source-hash: 00f7b9adfd6f -->
+<!-- source-hash: 56a14b64fe13 -->
 
-# 管理运行中的服务
+# 运行、重载与监控
 
-[English](operations.md) · [文档目录](../README.zh.md)
+[English](operations.md) · [文档首页](../README.zh.md)
 
-## 按启动方式选择控制命令
+这篇指南介绍服务器运行期间的日常操作：修改配置、更新证书、轮转日志和查看计数。具体怎么做，取决于服务器是如何启动的。
 
-| 启动方式 | SIGHUP | 配置变更 |
+## 先确认启动方式
+
+| 启动命令 | 修改配置后 | 更新证书后 |
 |---|---|---|
-| `pacend -c FILE` | 重载证书 | 重启前台服务 |
-| `paced run -c FILE` 或 `pacend run -c FILE` | 重载证书 | 检查 TOML 后重启 |
-| `pacend --nginx` 或 `nginx` | 启动新一代服务进程 | 检查后发送 `-s reload` |
+| `pacend -c FILE` | 重启 | 发送 `SIGHUP` |
+| `paced run -c FILE` 或 `pacend run -c FILE` | 重启 | 发送 `SIGHUP` |
+| `nginx` 或 `pacend --nginx` | `-s reload` | `-s reload` |
 
-上表的信号适用于 Unix。Windows 中按 Ctrl+C 停止 PACED，执行 `.\paced.exe check -c static.toml` 校验后再用 `run` 启动。
+只有最后一种，也就是[服务模式](../pacend/README.zh.md)，可以不停机加载新配置。其他方式都要先校验再重启。
 
-仅对启用了 TLS 的网关发送 SIGHUP。未编入 TLS 的程序收到该信号可能退出。
+`SIGHUP` 有两个例外。PACED 的 `minimal` 构建不含 TLS，收到这个信号会直接退出。Windows 没有这个信号，需要按 Ctrl+C 停止 PACED，再重新启动。
 
-兼容构建需要沿用启动时的前缀、主配置和全局指令。将两条命令中的前缀替换为实际目录。
+## 在服务模式下重载
+
+要使用和启动时相同的前缀与配置文件，因为它们用来找到正在运行的服务器。请把 `/srv/pacend` 换成你的路径。
 
 ```sh
-pacend --nginx -p /srv/pacend -c conf/nginx.conf -t &&
-  pacend --nginx -p /srv/pacend -c conf/nginx.conf -s reload
+./nginx -t -p /srv/pacend -c conf/nginx.conf &&
+  ./nginx -p /srv/pacend -c conf/nginx.conf -s reload
 ```
 
-- 信号发送成功只表示已送达。检查错误日志，用新连接请求改动的路由。新一代启动失败时旧服务继续工作。修改 `pid`、`daemon` 或 `error_log` 需重启。
-- 日志轮转后发送 `-s reopen`。`-s quit` 和 `-s stop` 都会启动停机流程。排空请求期间再次停止可能强制结束剩余子进程。
-- 确认服务能读密钥和站点文件，能写日志和 PID 文件。降权后检查实际运行账户的权限。以 root 启动且配置了 `user` 时，服务子进程先绑定端口、加载证书，再降权。降权后的用户仍需能读取站点文件、重新打开日志。非 root 启动时会提示忽略 `user`。
+新配置会在另一个进程中启动，准备好以后接管新连接，旧进程处理完手上的请求再退出。这段时间里两个进程都会占用内存。
 
-## 核对日志和请求
+**即使新配置无法启动，重载命令也会显示成功**，因为它只负责送达信号。这时旧配置会继续运行，错误日志中会出现 `reload failed, keeping previous configuration`。每次重载后都应该查看日志，并请求一个改动过的页面。
 
-兼容模式支持 `log_format`、combined、多个 `access_log` 目标、条件日志、覆盖和 `off`。内部跳转按初始路径记录一次。异步队列满时会报告并丢弃新记录。错误日志暂不按级别过滤。
+修改 `pid`、`daemon` 和 `error_log` 后需要完整重启。
 
-TOML 网关使用 JSONL。用 DynamicUser 运行 [systemd 单元](../../gateway/pacend.service)时检查 `LogsDirectory` 的归属。为 `drain_timeout_ms` 预留足够的停机时间，避免 systemd 提前强制结束进程。
+## 重载证书
 
-## 查看计数
+服务器在前台运行时，直接向进程发送信号，例如 `kill -HUP PID`。PACED 成功后会输出 `certificates reloaded`。新文件无效时，会继续使用旧证书。验证时要新建连接，因为已有连接仍然使用旧证书。
 
-管理端点应放在回环地址或限制访问。[示例](../../conf/nginx.conf)中 `/status` 使用 `pacend_status`。`workers` 表示线程数，`requests` 统计观察到的请求，`active` 是当前连接数，`accepted` 和 `rejected` 是连接计数。QUIC 单列 `quic_active` 和 `quic_accepted`。更换进程后重新计数。
+## 停止
 
-TOML 模式详见[指标字典](../../gateway/README.zh.md)和[探测教程](../../gateway/tutorial.zh.md)。除了检查网关健康状态，还应实际请求一条回源路由。
+Ctrl+C、`SIGTERM` 和 `-s quit` 都会等待处理中的请求完成。等待时间在 Nginx 配置中由 `worker_shutdown_timeout` 决定，在 TOML 中由 `drain_timeout_ms` 决定。使用服务管理器时，它的停止时限要设得更长，否则进程会被提前结束。
+
+`-s stop` 开始时同样会正常停机，再发送一次就会立刻结束剩余的进程。
+
+## 轮转日志
+
+在服务模式下，先改名，再通知服务器打开新文件。
+
+```sh
+mv /srv/pacend/logs/access.log /srv/pacend/logs/access.log.1
+./nginx -p /srv/pacend -c conf/nginx.conf -s reopen
+```
+
+运行 TOML 的网关会一直写入改名后的文件，直到重启。
+
+访问日志由后台写入。磁盘跟不上时，会丢弃新的日志，不会拖慢请求。服务模式会在错误日志中给出警告，使用 TOML 时可以通过[指标](../../gateway/observability.zh.md)查看丢弃的数量。
+
+## 权限
+
+以 root 启动服务模式并设置了 `user` 时，服务器会先以 root 身份打开端口、读取证书，再切换到指定用户。这个用户要能读取站点文件，也要能写日志。如果不是以 root 启动，`user` 会被忽略，并给出警告。
+
+安装后遇到的问题大多出在这里，所以请用真正的服务账户测试，不要用你自己的账户。
+
+## 监控服务器
+
+使用 Nginx 配置时，`pacend_status` 以 JSON 返回计数，[示例配置](../../conf/nginx.conf)把它放在 `/status`。用于公开站点之前，要先限制访问。
+
+```sh
+curl http://127.0.0.1:8080/status
+```
+
+| 字段 | 说明 |
+|---|---|
+| `workers` | 工作线程数 |
+| `requests`、`active` | 累计请求数和正在处理的请求数 |
+| `accepted`、`rejected` | 已接受的 TCP 连接数，以及因达到上限而拒绝的连接数 |
+| `quic_accepted`、`quic_active` | HTTP/3 连接的累计数和当前数 |
+
+重启后计数会归零。重载后也一样，因为换成了新的进程。
+
+TOML 网关则提供[健康检查、Prometheus 指标和 JSON 日志](../../gateway/observability.zh.md)。无论哪种方式，都应该另外用真实请求监控每个重要的源站，因为服务器正常时，源站仍可能已经停止工作。

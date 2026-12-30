@@ -1,12 +1,14 @@
-# PACED 1 · Serve a site and match a host
+# PACED 1 · Serve a page and match a host
 
 [简体中文](03-gateway.zh.md) · [PACED](../paced/README.md)
 
-Start here with either PACED profile. You will see how two requests to the same address can return 200 and 404. Use two terminals, curl and an [extracted archive](../paced/README.md). Stop anything you started on port 8080 in previous lessons.
+In this lesson you run the bundled TOML site and find out why two requests to the same address can return 200 and 404. The answer is the host name, which decides the site that handles a request.
 
-## 1. Read the sample
+You need two terminals, curl and an [extracted PACED archive](../install.md), either `full` or `minimal`. The bundled PACEND archive works too if you write `./pacend` instead of `./paced`.
 
-Find [static.toml](../../gateway/static.toml) beside the executable. It contains these settings.
+## 1. Read the configuration
+
+Open [static.toml](../../gateway/static.toml) in the extracted directory.
 
 ```toml
 listen = "127.0.0.1:8080"
@@ -20,18 +22,17 @@ prefix = "/"
 directory = "public"
 ```
 
-- `listen` sets the network address. `workers` belongs before the first table. Leave it at 1 for this exercise, including on Windows.
-- `[[site]]` matches the HTTP Host header. A numeric IP address and a host name can select the same site.
-- `[[site.files]]` maps `/` to the `public` directory beside the TOML file. A request for `/` reads `public/index.html`.
+- `listen` is the address and port. `workers` is the number of threads. Both apply to the whole gateway, so they come before the first table.
+- `[[site]]` starts a site, and `hosts` lists the names it answers to.
+- `[[site.files]]` serves the `public` directory, which sits next to the TOML file.
 
-## 2. Start the gateway
+## 2. Check and start
 
-In terminal A, use the commands for your platform. If you started the [source build](../paced/README.md), skip to step 3. In an integrated archive use `./pacend` in place of `./paced`.
+Use terminal A.
 
 **Linux, macOS and FreeBSD**
 
 ```sh
-./paced --features
 ./paced check -c static.toml
 ./paced run -c static.toml
 ```
@@ -39,32 +40,47 @@ In terminal A, use the commands for your platform. If you started the [source bu
 **Windows PowerShell**
 
 ```powershell
-.\paced.exe --features
 .\paced.exe check -c static.toml
 .\paced.exe run -c static.toml
 ```
 
-Check `gateway_only` in the JSON output. It is `true` for PACED and `false` for the integrated binary. Both profiles list `http1`. The full build also lists `tls`, `http2`, `http3` and `dns`. Wait for `configuration OK` before running the server. The check validates the configured directory without reserving the port.
+`check` should print `configuration OK`. `run` then prints the address and stays in the foreground.
 
-## 3. Change just the Host header
+> Did you [build from source](../reference/build.md)? Write `xmake run pacend` instead of `./paced`, and give the full path of the configuration, such as `"$PWD/gateway/static.toml"`.
 
-In terminal B, run both requests. Use `curl.exe` in PowerShell to avoid the `curl` alias.
+## 3. Change only the host name
+
+Send two requests from terminal B. In PowerShell, type `curl.exe` to avoid the built-in alias.
 
 ```sh
 curl -i http://127.0.0.1:8080/
 curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
 ```
 
-The first response is 200 with the bundled HTML. The second is 404 because `other.invalid` is absent from `hosts`. Both connections reach the same gateway without needing DNS for the test name.
+The first returns 200 and the HTML page. The second returns 404, although it reaches the same address and asks for the same path. It claims to look for `other.invalid`, and no site lists that name.
 
-## 4. Add the new host
+Browsers fill in the `Host` header from the address bar. With curl you can set it yourself, which lets you test a site before its domain name exists.
 
-Stop the gateway with Ctrl+C. Save a copy of `static.toml` as `local.toml` in the same directory. In the copy change the line to `hosts = ["localhost", "127.0.0.1", "other.invalid"]`. Repeat `check` and `run` from step 2 with `local.toml`, then retry in terminal B.
+## 4. Add the name
 
-```sh
-curl -i -H "Host: other.invalid" http://127.0.0.1:8080/
+Press Ctrl+C in terminal A. Copy `static.toml` to `local.toml` in the same directory and add the new name.
+
+```toml
+listen = "127.0.0.1:8080"
+workers = 1
+
+[[site]]
+hosts = ["localhost", "127.0.0.1", "other.invalid"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
 ```
 
-You should now see 200. If `check` fails, verify that `local.toml` is still next to the `public` directory. Stop the gateway before the next lesson.
+Check and start the gateway again, this time with `local.toml`, and repeat the second request. It now returns 200.
 
-**Next** · [Proxy requests, read metrics and diagnose a 502](../../gateway/tutorial.md) · [TOML reference](../../gateway/README.md)
+## 5. Break it on purpose
+
+Stop the gateway. In `local.toml`, change `directory` to `directori` and run `check` again. The message shows the position of the unknown name. Restore it, then change `"public"` to `"missing"`. This time `check` reports the directory, because it also verifies that the files your configuration refers to exist.
+
+**Next** · [Proxy requests and diagnose a 502](../../gateway/tutorial.md)

@@ -49,28 +49,34 @@ plugins:
           build: true
           nav_translations:
             Home: 首页
+            Install: 安装
             Tutorials: 教程
             First site: 第一个站点
             Trace a reverse proxy: 追踪反向代理
             Guides: 操作指南
             Files and FastCGI: 静态文件与 FastCGI
             TLS and HTTP/3: TLS 与 HTTP/3
+            From Nginx: 从 Nginx 迁移
+            Reference: 参考
             Nginx directives: Nginx 指令
             Proxy and cache: 代理与缓存
-            From Nginx: 从 Nginx 迁移
             First TOML site: 第一个 TOML 站点
             Proxy and metrics: 代理与监控
-            TOML reference: TOML 配置参考
+            systemd services: systemd 服务
             From paced 1.4.1: 从 paced 1.4.1 迁移
-            Build and operations: 构建与运维
-            Build: 构建
-            CLI: 命令行
+            TOML reference: TOML 配置
+            Metrics and logs: 指标与日志
             Operations: 运维
+            Run and reload: 运行与重载
+            Command line: 命令行
             Troubleshooting: 故障排查
             Development: 开发
+            Build from source: 从源码构建
             Architecture: 架构
             Performance: 性能
             Contributing: 参与开发
+extra_css:
+  - assets/extra.css
 hooks:
   - scripts/mkdocs_hooks.py
 markdown_extensions:
@@ -79,8 +85,13 @@ markdown_extensions:
   - pymdownx.superfences
   - toc:
       permalink: true
+      # The default slugs drop Chinese characters and leave anchors such as #_2.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
 nav:
   - Home: README.md
+  - Install: install.md
   - PACEND:
       - pacend/README.md
       - Tutorials:
@@ -90,22 +101,28 @@ nav:
           - Files and FastCGI: guides/files.md
           - Lua: guides/lua.md
           - TLS and HTTP/3: guides/tls.md
-      - Nginx directives: reference/nginx.md
-      - Proxy and cache: reference/proxy.md
-      - From Nginx: migration/nginx.md
+          - From Nginx: migration/nginx.md
+      - Reference:
+          - Nginx directives: reference/nginx.md
+          - Proxy and cache: reference/proxy.md
   - PACED:
       - paced/README.md
       - Tutorials:
           - First TOML site: tutorial/03-gateway.md
           - Proxy and metrics: gateway/tutorial.md
-      - TOML reference: gateway/README.md
-      - From paced 1.4.1: gateway/MIGRATION.md
-  - Build and operations:
-      - Build: reference/build.md
-      - CLI: reference/cli.md
-      - Operations: guides/operations.md
-      - Troubleshooting: diagnostics/README.md
+      - Guides:
+          - systemd services: gateway/deploy.md
+          - From paced 1.4.1: gateway/MIGRATION.md
+      # Material turns gateway/README.md into this section's own page, so the section carries its title.
+      - TOML reference:
+          - gateway/README.md
+          - Metrics and logs: gateway/observability.md
+  - Operations:
+      - Run and reload: guides/operations.md
+      - Command line: reference/cli.md
+      - Troubleshooting: diagnostics.md
   - Development:
+      - Build from source: reference/build.md
       - Architecture: explanation/architecture.md
-      - Performance: performance/README.md
-      - Contributing: contributing/README.md
+      - Performance: performance.md
+      - Contributing: contributing.md

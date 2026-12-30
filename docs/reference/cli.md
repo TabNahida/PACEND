@@ -1,49 +1,87 @@
-# Command line and path resolution
+# Command line
 
 [简体中文](cli.zh.md) · [Documentation](../README.md)
 
-The executable name selects compatibility mode first. Otherwise the subcommand selects TOML or the integrated foreground server. File extensions have no role in this selection.
+This page lists the commands and options of both programs. The program decides what to do from its own name and the first argument, never from the extension of the configuration file.
 
-## Foreground Nginx configuration
+| Command | Reads | Runs as |
+|---|---|---|
+| `pacend -c FILE` | Nginx configuration | Foreground process |
+| `nginx`, `openresty`, `pacend --nginx` | Nginx configuration | Service with a master process |
+| `pacend run -c FILE`, `paced run -c FILE` | TOML | Foreground process |
+
+## Nginx configuration in the foreground
 
 ```sh
-pacend -t -c conf/nginx.conf
-pacend -p "$PWD/conf" -c nginx.conf
+./pacend -t -c conf/nginx.conf
+./pacend -c conf/nginx.conf
 ```
 
-`pacend` defaults to `conf/nginx.conf` under the current directory. `-p` sets the prefix for a relative main file and resources. Without it, resource paths start at the main configuration directory. Relative includes start there even with a prefix.
-
 | Option | Meaning |
 |---|---|
-| `-t`, `--check-config` | Parse and validate without binding. `-q` suppresses informational output. |
-| `-c FILE`, `--config FILE` | Select the main file. |
-| `-v`, `-V` | Print application and PACE versions plus LuaJIT when enabled. |
+| `-c FILE`, `--config FILE` | Configuration file, `conf/nginx.conf` by default |
+| `-p PREFIX` | Directory from which the configuration file and its resources are resolved |
+| `-t`, `--check-config` | Check the configuration without opening ports |
+| `-q` | Print only errors during a check |
+| `-v`, `-V` | Print the versions of PACEND and PACE, and whether LuaJIT is included |
 
-## Nginx service commands
+## Nginx configuration as a service
 
-Build with `--nginx_compat=y` and invoke the binary as `nginx`, `openresty` or `pacend --nginx`. The name `openresty` selects the CLI. Lua still requires a Lua-enabled build.
-
-| Option | Meaning |
-|---|---|
-| `-V` | Inspect compiled paths, including prefix and PID. |
-| `-p PREFIX -c FILE` | Resolve the main configuration under the prefix. |
-| `-t`, `-T`, `-q` | Check, check and dump, or suppress success messages. The dump may contain credentials. |
-| `-g 'DIRECTIVES'`, `-e FILE` | Supply global directives or an error log. |
-| `-s reload\|reopen\|quit\|stop` | Control the master owning the configured PID file. |
-
-[Deployment paths and rollback](../migration/nginx.md) · [What each signal does](../guides/operations.md)
-
-## TOML commands
-
-Run these commands from the extracted PACED directory. On Windows use `.\paced.exe`. In an integrated archive use `./pacend`. In a source checkout the examples live under `gateway/`.
+The archive contains `nginx` and `openresty` as links to `pacend`. All three forms accept the same options. If you build from source, this needs [`--nginx_compat=y`](build.md).
 
 ```sh
-./paced --version
-./paced --features
+mkdir -p conf/logs
+./nginx -t -p "$PWD/conf" -c nginx.conf
+./nginx -p "$PWD/conf" -c nginx.conf
+./nginx -p "$PWD/conf" -c nginx.conf -s quit
+```
+
+The PID file and the error log go to `logs` under the prefix, so this directory must exist. The check does not notice if it is missing. The bundled sample sets `daemon off` and therefore stays in the terminal. Run the last command from a second one. Without that line, the server moves to the background.
+
+| Option | Meaning |
+|---|---|
+| `-p PREFIX` | Directory from which relative paths are resolved |
+| `-c FILE` | Configuration file, relative to the prefix |
+| `-t` | Check the configuration |
+| `-T` | Check and print it in full. The output can contain secrets. |
+| `-q` | Print only errors during a check |
+| `-g 'DIRECTIVES'` | Add global directives |
+| `-e FILE` | Error log to use before the configuration is read |
+| `-s SIGNAL` | Send `reload`, `reopen`, `quit` or `stop` to the running server |
+| `-v`, `-V` | Print the version. `-V` also shows the built-in paths. |
+
+`-s` finds the server through its PID file, so repeat the `-p`, `-c` and `-g` options from startup. [Run, reload and watch](../guides/operations.md) explains what each signal does.
+
+## TOML
+
+```sh
 ./paced check -c static.toml
 ./paced run -c static.toml
 ```
 
-Paths inside TOML resolve next to the file. `check` validates directories, certificates and compiled capabilities without connecting to origins, opening logs or binding. `run` starts in the foreground. Exit codes are 0 on success, 1 on configuration or runtime failure, 2 on invalid gateway command syntax.
+| Command | Meaning |
+|---|---|
+| `check -c FILE` | Check the configuration, directories and certificates. Opens no ports or logs and contacts no origins. |
+| `run -c FILE` | Run in the foreground |
+| `--version` | Print the version and crypto library |
+| `--features` | Print the build's capabilities as JSON |
 
-`--features` returns JSON. `version` identifies the application release, `pace_version` is the linked library, `gateway_only` distinguishes standalone builds, and `crypto` and `features` describe gateway capabilities. Check Lua with `-v` on an integrated build.
+`pacend` accepts the same commands. On Windows the program is called `.\paced.exe`.
+
+`--features` contains `version` for the program, `pace_version` for the HTTP library, `gateway_only`, which is `true` for PACED, `crypto`, and `features`, such as `["http1","tls","http2","http3","dns"]`. Lua is not listed there. Run `pacend -v` to see it.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | The configuration is invalid or the server failed. |
+| 2 | The command was used incorrectly. |
+
+## Where relative paths start
+
+| | Configuration file | Paths inside it | `include` |
+|---|---|---|---|
+| Foreground | Current directory, or `-p` | Directory of the configuration file, or `-p` | Directory of the main configuration file |
+| Service | `-p`, or the built-in prefix | Same prefix | Directory of the main configuration file |
+| TOML | Current directory | Directory of the TOML file | Not available |
+
+Certificates always start at the directory of the main configuration file.

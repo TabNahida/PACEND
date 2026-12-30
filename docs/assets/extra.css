@@ -1,0 +1,4 @@
+/* Keep option and metric names on one line. Wide tables scroll sideways instead. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}

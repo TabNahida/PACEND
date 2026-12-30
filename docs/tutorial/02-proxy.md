@@ -2,15 +2,18 @@
 
 [简体中文](02-proxy.zh.md) · [PACEND](../pacend/README.md) · [Previous lesson](01-first-site.md)
 
-Where did the `/api/` prefix go? Run two listeners in one PACEND process. Port 8082 accepts requests. Port 8083 acts as an origin that echoes the method, path and query it receives.
+A reverse proxy receives a request and passes it to another server, the origin. The path often changes on the way, and a wrong path is a common cause of unexpected 404s. In this lesson you make that change visible.
+
+One PACEND process plays both parts. Port 8082 is the proxy. Port 8083 is the origin, which simply replies with the method and path that it received.
 
 ```text
-GET /api/items?id=7  →  127.0.0.1:8082  →  127.0.0.1:8083  →  GET /v1/items?id=7
+curl  →  8082 proxy  →  8083 origin
+/api/items?id=7         /v1/items?id=7
 ```
 
-## 1. Configure both listeners
+## 1. Start the proxy and the origin
 
-Stop the server from lesson 1. Save this complete file as `proxy.conf` beside `pacend`.
+Stop the server from the previous lesson. Save this complete configuration as `proxy.conf` next to `pacend`.
 
 ```nginx
 worker_processes 1;
@@ -40,13 +43,13 @@ http {
 }
 ```
 
-Three settings explain the result.
+Three parts matter here.
 
-- `upstream backend` gives the origin on port 8083 a name.
-- `proxy_pass http://backend/v1/` replaces the matched `/api/` prefix with `/v1/`. The query survives.
-- `map` defines a variable in the `http` block. Here `$kind` reads the method, returns `read` for GET or HEAD and defaults to `write`. `add_header` uses it for the response header.
+- `upstream backend` gives the origin a name, so that `proxy_pass` can refer to it.
+- `proxy_pass http://backend/v1/` replaces the matched `/api/` with `/v1/`. The query string stays as it is.
+- `map` sets `$kind` from the request method. GET and HEAD give `read`, and everything else gives `write`. `add_header` puts the result into the response.
 
-In terminal A, check and start the proxy.
+In terminal A, check and start it.
 
 ```sh
 ./pacend -t -c proxy.conf && ./pacend -c proxy.conf
@@ -54,7 +57,7 @@ In terminal A, check and start the proxy.
 
 ## 2. Compare both sides
 
-Use terminal B. The third request goes directly to the origin.
+In terminal B, send two requests through the proxy and one directly to the origin.
 
 ```sh
 curl -i 'http://127.0.0.1:8082/api/items?id=7'
@@ -62,16 +65,30 @@ curl -i -X POST 'http://127.0.0.1:8082/api/items?id=7'
 curl -i 'http://127.0.0.1:8083/api/items?id=7'
 ```
 
-| Request | Header `X-Request-Kind` | Body |
+| Request | `X-Request-Kind` header | Body |
 |---|---|---|
-| GET via 8082 | `read` | `GET /v1/items?id=7` |
-| POST via 8082 | `write` | `POST /v1/items?id=7` |
-| GET directly to 8083 | absent | `GET /api/items?id=7` |
+| GET through 8082 | `read` | `GET /v1/items?id=7` |
+| POST through 8082 | `write` | `POST /v1/items?id=7` |
+| GET to 8083 | none | `GET /api/items?id=7` |
+
+Through the proxy, the origin sees `/v1/`. Directly, it sees the path you typed.
 
 ## 3. Keep the original path
 
-Stop PACEND with Ctrl+C. Change `proxy_pass http://backend/v1/;` to `proxy_pass http://backend;`, restart with the command from step 1 and repeat the first GET. The origin now sees `/api/items?id=7`. You still get `X-Request-Kind: read` because the method did not change.
+Stop the server. Change `proxy_pass http://backend/v1/;` to `proxy_pass http://backend;`, start it again and repeat the first request.
 
-If the proxy returns 502, try the direct request on 8083. If that fails too, check the listener and process first. If it works, compare the port in `upstream` with the origin's `listen` port. Stop the process to release both ports.
+The body is now `GET /api/items?id=7`. Without a path after the host name, `proxy_pass` forwards the request unchanged. This one detail decides whether a prefix is replaced.
 
-[Proxy and cache](../reference/proxy.md) · [TLS and HTTP/3](../guides/tls.md) · [Lua handlers](../guides/lua.md)
+## 4. Break it on purpose
+
+Change the port in `upstream` from 8083 to 8089, where nothing is listening, then restart and repeat the first request. The proxy answers 502, which means that it could not get a valid response from the origin.
+
+To find the cause of a 502, ask the origin directly.
+
+```sh
+curl -i http://127.0.0.1:8083/
+```
+
+It still answers, so the origin works and the address in `upstream` must be wrong. If this request failed too, you would look at the origin instead.
+
+**Next** · [Everything about proxying and caching](../reference/proxy.md) · [Add HTTPS](../guides/tls.md) · [Handle requests with Lua](../guides/lua.md)

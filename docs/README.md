@@ -1,30 +1,36 @@
 # PACEND and PACED documentation
 
-[简体中文](README.zh.md) · [Project](../README.md) · [Downloads](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2)
+[简体中文](README.zh.md) · [Project](../README.md)
 
-Start with the configuration you have. Both programs use the HTTP stack in [PACE](https://pace.tab.homes/) and install independently.
+This project provides two web servers that share one HTTP engine, [PACE](https://pace.tab.homes/). **PACEND** reads Nginx configuration files and runs Lua handlers. **PACED** is a standalone gateway configured with TOML. The configuration format is the main reason to choose one over the other.
 
-| | [PACEND · Nginx server](pacend/README.md) | [PACED · TOML gateway](paced/README.md) |
+| | [PACEND](pacend/README.md) | [PACED](paced/README.md) |
 |---|---|---|
-| Choose this for | `nginx.conf`, LuaJIT handlers or a service using Nginx commands | A TOML site, proxy or gateway with Prometheus metrics |
-| Package | `pacend-…-integrated` | `paced-…-full` or `paced-…-minimal` |
-| Check a sample | `./pacend -t -c conf/nginx.conf` | `./paced check -c static.toml` |
-| Platforms | Linux, macOS, FreeBSD | Linux, macOS, FreeBSD, Windows x64 |
-| First lesson | [Serve a page and change a route](tutorial/01-first-site.md) | [Serve a page and match the Host header](tutorial/03-gateway.md) |
-| Second lesson | [Follow a rewrite to the origin](tutorial/02-proxy.md) | [Proxy requests and diagnose a 502](../gateway/tutorial.md) |
+| Configuration | `nginx.conf`, and also TOML | TOML |
+| Good for | Moving an existing Nginx site, running Lua handlers | A new site or proxy, Prometheus metrics, Windows |
+| Systems | Linux, macOS, FreeBSD | Linux, macOS, FreeBSD, Windows |
 
-If you already have PACEND, use `./pacend check` and `./pacend run` for the PACED lessons. You can use the same TOML files. The two sample sites share `127.0.0.1:8080`, so stop one before trying the other.
+## Start here
 
-## I want to…
+1. [Install](install.md) one of the programs and run its sample.
+2. Follow two short lessons. Each changes one setting, shows the effect and then breaks something on purpose.
+    - PACEND · [Serve a page and change a route](tutorial/01-first-site.md), then [trace a reverse proxy](tutorial/02-proxy.md)
+    - PACED · [Serve a page and match a host](tutorial/03-gateway.md), then [proxy requests and diagnose a 502](../gateway/tutorial.md)
 
-| Goal | PACEND | PACED |
+## Find a task
+
+| I want to… | PACEND | PACED |
 |---|---|---|
-| Migrate an existing service | [From Nginx](migration/nginx.md) | [From PACE's paced](../gateway/MIGRATION.md) |
-| Check a setting | [Nginx directives](reference/nginx.md) · [Proxy and cache](reference/proxy.md) | [TOML fields, limits and metrics](../gateway/README.md) |
-| Run a site | [Files and FastCGI](guides/files.md) · [TLS and HTTP/3](guides/tls.md) · [Lua](guides/lua.md) | [Static site](tutorial/03-gateway.md) · [Proxy and metrics](../gateway/tutorial.md) |
+| Move an existing service | [From Nginx](migration/nginx.md) | [From PACE's paced 1.4.1](../gateway/MIGRATION.md) |
+| Serve files | [Files and FastCGI](guides/files.md) | [First TOML site](tutorial/03-gateway.md) |
+| Enable HTTPS and HTTP/3 | [TLS and HTTP/3](guides/tls.md) | [TLS settings](../gateway/README.md) |
+| Run code for each request | [Lua handlers](guides/lua.md) | Not available |
+| Collect metrics and logs | [Run and reload](guides/operations.md) | [Metrics and logs](../gateway/observability.md) |
+| Run under systemd | [systemd services](../gateway/deploy.md) | [systemd services](../gateway/deploy.md) |
+| Look up a setting | [Nginx directives](reference/nginx.md) · [Proxy and cache](reference/proxy.md) | [TOML reference](../gateway/README.md) |
 
-## Shared resources
+Something not working? Go to [troubleshooting](diagnostics.md). Command-line options for both programs are on [one page](reference/cli.md).
 
-- [Build profiles and platform requirements](reference/build.md) · [Command line and paths](reference/cli.md)
-- [Logs, metrics and signals](guides/operations.md) · [Troubleshooting](diagnostics/README.md)
-- [Architecture](explanation/architecture.md) · [Performance measurements](performance/README.md) · [Testing and contributing](contributing/README.md)
+## Work on the project
+
+[Build from source](reference/build.md) · [Architecture](explanation/architecture.md) · [Performance](performance.md) · [Contributing](contributing.md)

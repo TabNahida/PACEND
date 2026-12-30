@@ -1,10 +1,14 @@
-<!-- source-hash: 8298307cf22c -->
+<!-- source-hash: 8f85eb0a84e6 -->
 
 # 静态文件与 FastCGI
 
-[English](files.md) · [文档目录](../README.zh.md)
+[English](files.md) · [PACEND](../pacend/README.zh.md)
 
-在 `site.conf` 旁创建 `html/index.html`。保存下面的配置，先执行 `pacend -t -c site.conf`，再执行 `pacend -c site.conf`。静态站点可以独立于 PHP 运行。
+这篇指南用 PACEND 对外提供一个文件目录，再把一个 PHP 脚本交给 FastCGI 服务处理。静态文件部分可以单独使用，不用 PHP 的话做到那里就行。
+
+## 准备站点
+
+在 `pacend` 旁边创建 `html` 目录，放入你自己的 `index.html`，再把下面的配置保存为 `site.conf`。
 
 ```nginx
 events {}
@@ -26,21 +30,50 @@ http {
 ```
 
 ```sh
+./pacend -t -c site.conf && ./pacend -c site.conf
+```
+
+## 测试静态文件
+
+```sh
 curl -I http://127.0.0.1:8084/
 curl -i -H 'Range: bytes=0-2' http://127.0.0.1:8084/index.html
+```
+
+第一个请求返回 200，并带有 `ETag`。第二个返回 206，只包含前三个字节，浏览器就是用这种方式续传下载的。把 `ETag` 的值放进 `If-None-Match` 请求头再发一次，会得到 304，表示浏览器手里的副本仍然是最新的。
+
+`root` 和 `alias` 拼接文件路径的方式不同。以请求 `/files/a.txt` 为例：
+
+| `location /files/` 中的写法 | 实际读取的文件 |
+|---|---|
+| `root html;` | `html/files/a.txt` |
+| `alias html/;` | `html/a.txt` |
+
+上线前请了解这些限制。
+
+- **超过 8 MiB 的文件无法提供**，客户端会收到 500。大文件请放到另一台服务器，再[代理过去](../reference/proxy.zh.md)。
+- **不会跟随符号链接**，访问时返回 404，请改为复制文件。
+- **`sendfile on` 不起作用**，因为文件是读入内存后再发送的。
+
+## 测试 FastCGI
+
+这一步需要 PHP-FPM 之类的服务运行在 9000 端口，并且 `html` 目录中有 `app.php`。
+
+```sh
 curl -i 'http://127.0.0.1:8084/app.php?id=7'
 ```
 
-## 检查文件路径
+返回 502 说明 9000 端口没有响应。如果 PHP 提示找不到文件，请对比 `SCRIPT_FILENAME` 和 PHP 自己看到的路径。PHP 运行在容器里时，两者往往不同。
 
-首页应返回 200。对非空文件请求一个有效范围应得到 206。去掉 Range，把 ETag 的值放入 `If-None-Match` 再请求，检查是否返回 304。`root` 拼接 URI，前缀 location 中的 `alias` 替换已匹配的前缀。只允许内部跳转的目标可加 `internal`。
+PHP-FPM 经常监听套接字文件而不是端口。这时写成 `fastcgi_pass unix:/run/php/php-fpm.sock;`，并确认运行 PACEND 的账户有权限打开它。
 
-PACE 同步读取并缓冲文件，默认上限 8 MiB，不跟随符号链接。`sendfile on` 不会启用内核零拷贝。
+这份配置只允许执行一个脚本，其他 `.php` 文件一律返回 404，这样即使有人上传了脚本，也无法运行。以后增加其他入口时，请保留这条规则。没有它，PHP 源码会以纯文本的形式公开出去。
 
-## 检查 FastCGI 边界
+需要接收 POST 请求时，还要传递正文的类型和长度。
 
-最后一条请求需要运行中的 FastCGI 服务，且它能按相同绝对路径读取脚本。在服务端日志核对 `SCRIPT_FILENAME` 和 `QUERY_STRING`。使用本机套接字时可改为 `fastcgi_pass unix:/run/php/php-fpm.sock;`，同时检查运行账户的访问权限。
+```text
+fastcgi_param CONTENT_TYPE   $content_type;
+fastcgi_param CONTENT_LENGTH $content_length;
+```
 
-示例只执行精确匹配的入口。其他源码应放在公开目录之外。接入 POST 时按应用要求补齐请求体参数。详见[指令限制](../reference/nginx.zh.md)和[协议测试](../../tests/fastcgi.py)。
-
-每个请求单独建立连接，超时按阶段计时。参数区上限为 65,535 字节，请求与响应缓冲上限各为 8 MiB。目录请求可使用 `fastcgi_index`。
+请求和响应的正文各不超过 8 MiB，一个请求的所有参数合计不超过 65,535 字节。全部 FastCGI 指令见[指令参考](../reference/nginx.zh.md)。

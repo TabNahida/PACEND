@@ -1,38 +1,35 @@
-<!-- source-hash: 43c6bae87eb9 -->
+<!-- source-hash: c0beca21ab9f -->
 
 # PACED · 独立 TOML 网关
 
-[English](README.md) · [文档目录](../README.zh.md) · [用 Nginx 配置 PACEND](../pacend/README.zh.md)
+[English](README.md) · [文档目录](../README.zh.md)
 
-`paced` 通过 TOML 配置静态文件和请求转发。两种构建共用配置格式，编入的功能不同。选包时要同时考虑客户端和源站。
+PACED 是 Web 服务器和反向代理，全部配置写在一个 TOML 文件里。一个站点只需要监听地址、主机名和一条路由。下面是一份完整配置，作用是托管 `public` 目录。
 
-## 选择安装包
+```toml
+listen = "127.0.0.1:8080"
 
-| 需求 | 安装包 | 检查 `--features` 输出 |
-|---|---|---|
-| 仅明文 HTTP/1.1，托管本地文件或使用数字地址回源 | `paced-…-minimal` | `http1` 和 `"crypto":"none"` |
-| 域名解析、HTTPS、HTTP/2 或 HTTP/3 | `paced-…-full` | `dns`、`tls`、`http2` 和 `http3` |
+[[site]]
+hosts = ["localhost"]
 
-[下载对应平台的压缩包和校验文件](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2)。校验后解压，在含 `paced` 或 `paced.exe` 以及 `static.toml` 的目录开始[第一课](../tutorial/03-gateway.zh.md)。
-
-**Windows x64。** v0.1.0-alpha.2 的两个 ZIP 使用 PACE 1.4.1，只支持 `workers = 1`。当前源码使用 PACE 1.5.0-alpha.1，支持将 TCP 连接分给多个 worker。Windows 上自动模式的 HTTP/3 仍由首个 worker 处理。教程在所有平台都用单 worker。
-
-## 从源码构建
-
-安装[构建工具](../reference/build.zh.md)后，在 Unix 的仓库根目录执行以下命令。精简版改用 `--gateway_profile=minimal`。生成的可执行文件名为 `paced`，xmake 构建目标名仍为 `pacend`。
-
-```sh
-xmake f -y -m release --gateway_profile=full
-xmake build -y pacend
-xmake run pacend --features
-xmake run pacend check -c "$PWD/gateway/static.toml"
-xmake run pacend run -c "$PWD/gateway/static.toml"
+[[site.files]]
+prefix = "/"
+directory = "public"
 ```
 
-Windows 请按 [MSVC 构建步骤](../reference/build.zh.md)编译，在仓库根目录运行 `.\build\windows\x64\release\paced.exe check -c gateway\static.toml`。将 `check` 改为 `run` 即可启动服务。
+在此基础上，可以继续添加带多个源站的代理路由、HTTPS、Prometheus 指标和 JSON 访问日志。配置项写错名字时，校验会直接报错。
 
-## 跟踪请求
+## 上手步骤
 
-1. [托管文件，验证主机匹配](../tutorial/03-gateway.zh.md)。检查已启用的功能，再主动触发一次 404。
-2. [添加代理，观察回源故障](../../gateway/tutorial.zh.md)。查看源站收到的请求，比较 502 与网关健康检查结果。
-3. 查阅 [TOML 配置与指标](../../gateway/README.zh.md)，或[从 paced 1.4.1 迁移](../../gateway/MIGRATION.zh.md)。
+1. [安装 `full` 或 `minimal`](../install.zh.md)。需要 HTTPS、HTTP/2、HTTP/3，或者源站要写域名时，选 `full`。
+2. [启动站点，验证 Host 匹配](../tutorial/03-gateway.zh.md)，弄清请求是怎么选中站点的。
+3. [配置代理，排查 502](../../gateway/tutorial.zh.md)，看看源站停掉以后网关会报告什么。
+
+想确认手上是哪种构建，运行 `./paced --features`。`full` 会列出 `tls`、`http2`、`http3` 和 `dns`，`minimal` 只有 `http1`。
+
+## 接下来看什么
+
+- **编写配置** · [TOML 配置参考](../../gateway/README.zh.md)列出了每个配置项的默认值和取值范围。
+- **接入监控** · [指标与日志](../../gateway/observability.zh.md)解释了各个 Prometheus 指标和日志字段。
+- **作为服务运行** · 使用 [systemd 服务文件](../../gateway/deploy.zh.md)，再了解怎么[重载证书和平稳停机](../guides/operations.zh.md)。
+- **从 PACE 迁移** · 见[从 paced 1.4.1 迁移](../../gateway/MIGRATION.zh.md)，TOML 格式没有变化。

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "gateway"
 FULL = {"http1", "tls", "http2", "http3", "dns"}
 CONFIGS = ("nginx.conf", "openresty.conf", "echo.lua", "html/index.html")
+MANUALS = ("README", "observability", "deploy", "tutorial", "MIGRATION")
 PROFILES = ("minimal", "full", "integrated")
 LINUX_GLIBC = "2.17"
 
@@ -185,8 +186,8 @@ def package(binary, directory, extra=(), expected_profile=None):
         stage = Path(work)
         executable = binary.read_bytes()
         files = {"LICENSE": (ROOT / "LICENSE").read_bytes()}
-        for name in ("pace.toml", "static.toml", "public/index.html", "README.md", "README.zh.md",
-                     "tutorial.md", "tutorial.zh.md", "MIGRATION.md", "MIGRATION.zh.md"):
+        manuals = [page + suffix for page in MANUALS for suffix in (".md", ".zh.md")]
+        for name in ("pace.toml", "static.toml", "public/index.html", *manuals):
             files[name] = (APP / name).read_bytes()
         for name, data in files.items():
             path = stage / name

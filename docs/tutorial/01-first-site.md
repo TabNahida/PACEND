@@ -2,43 +2,48 @@
 
 [简体中文](01-first-site.zh.md) · [PACEND](../pacend/README.md)
 
-Use two terminals and curl. You will run the bundled site, check where its files come from and write a route of your own. Everything stays on loopback and uses unprivileged ports.
+In this lesson you run the bundled site, find out which line of the configuration produces each response, and then write a route yourself. At the end you break the configuration on purpose to see how PACEND reports a mistake.
 
-## 1. Check the configuration and start the server
+You need two terminals, curl and an [extracted PACEND archive](../install.md). Everything runs on your own machine.
 
-In terminal A, enter the [unpacked integrated archive](../pacend/README.md). If you already started the source build, skip to step 2.
+## 1. Check and start
+
+In terminal A, enter the extracted directory.
 
 ```sh
-./pacend -v
 ./pacend -t -c conf/nginx.conf
 ./pacend -c conf/nginx.conf
 ```
 
-The version line identifies PACEND, PACE and LuaJIT. The v0.1.0-alpha.2 package links PACE 1.4.1. The current source tree selects PACE 1.5.0-alpha.1.
+The first command only checks the configuration and should end with `test is successful`. The second starts the server and stays in the foreground.
 
-Wait for `test is successful` from `-t` before starting the server. Only the last command binds the port. If it reports an address conflict, stop the other sample using port 8080 or change the `listen` port in a copy of [conf/nginx.conf](../../conf/nginx.conf) next to the original. Use that file and port throughout step 2.
+If the port is already in use, another program is listening on 8080. Stop it, or copy `conf/nginx.conf` to a new file in the same directory, change the `listen` port there and use the copy.
 
-## 2. Match each response to the configuration
+> Did you [build from source](../reference/build.md)? Write `xmake run pacend` instead of `./pacend`, and give the full path of the configuration, such as `"$PWD/conf/nginx.conf"`.
 
-In terminal B, send three requests.
+## 2. Match responses to the configuration
+
+Send three requests from terminal B.
 
 ```sh
-curl -fsS http://127.0.0.1:8080/
-curl -fsS http://127.0.0.1:8080/health
-curl -fsS http://127.0.0.1:8080/status
+curl http://127.0.0.1:8080/
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/status
 ```
 
-| Request | Expected result | Why |
+Open [conf/nginx.conf](../../conf/nginx.conf) and compare.
+
+| Request | Response | Produced by |
 |---|---|---|
-| `/` | HTML containing `<h1>PACEND</h1>` | `root html` resolves beside the configuration, and `index index.html` selects [the page](../../conf/html/index.html). |
-| `/health` | `ok` | An exact location returns a literal string. |
-| `/status` | JSON with `"workers":2` | `pacend_status` reads live counters. Repeat the request and watch `requests` increase. |
+| `/` | An HTML page containing `PACEND` | `root html` points to the `html` directory next to the configuration, and `index` selects `index.html`. |
+| `/health` | `ok` | `location = /health` returns fixed text. |
+| `/status` | JSON with `"workers":2` | `pacend_status` reports live counters. Repeat the request and `requests` goes up. |
 
-Press Ctrl+C in terminal A. The attached server drains requests and exits.
+Press Ctrl+C in terminal A. The server finishes active requests and exits.
 
-## 3. Try an exact match
+## 3. Write a route
 
-Save the complete configuration below as `local.conf` in the same working directory as your executable. The original sample stays intact.
+Save this complete configuration as `local.conf` next to `pacend`.
 
 ```nginx
 events {}
@@ -53,23 +58,29 @@ http {
 }
 ```
 
-In A, start only if the check succeeds.
+In terminal A, check it and start it only if the check succeeds.
 
 ```sh
 ./pacend -t -c local.conf && ./pacend -c local.conf
 ```
 
-In B, compare two paths that differ by a trailing slash.
+In terminal B, request two paths that differ by one slash.
 
 ```sh
 curl -i http://127.0.0.1:8088/health
 curl -i http://127.0.0.1:8088/health/
 ```
 
-The first request returns 200 and `ready`. The second returns 404 because `location = /health` requires an exact path.
+The first returns 200 and `ready`. The second returns 404, because the `=` in `location = /health` accepts only this exact path. Without `=`, the location would match every path that starts with `/health`.
 
-## 4. Diagnose a failed check
+## 4. Break it on purpose
 
-Stop the server with Ctrl+C. In `local.conf` change `return` to `retun` and run `./pacend -t -c local.conf`. Use the file and line number in the diagnostic to restore `return`, then check again. You can validate as often as needed without listening on port 8088.
+Stop the server. In `local.conf`, change `return` to `retun` and check again.
 
-**Next** · [Trace a reverse proxy](02-proxy.md) · [Troubleshooting](../diagnostics/README.md)
+```sh
+./pacend -t -c local.conf
+```
+
+The message names the file, the line and the unknown directive. Correct the word and repeat the check. Because checking never opens a port, you can do this at any time, even while a server is running.
+
+**Next** · [Trace a reverse proxy](02-proxy.md)

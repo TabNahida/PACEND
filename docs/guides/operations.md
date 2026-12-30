@@ -1,38 +1,80 @@
-# Operate a running service
+# Run, reload and watch
 
 [简体中文](operations.zh.md) · [Documentation](../README.md)
 
-## Select the right control path
+This guide covers daily work with a running server: changing its configuration, renewing certificates, rotating logs and reading its counters. What you do depends on how the server was started.
 
-| Started with | SIGHUP | Configuration change |
+## Find your way of running
+
+| Started with | After editing the configuration | After renewing certificates |
 |---|---|---|
-| `pacend -c FILE` | Reload certificates | Restart the foreground service |
-| `paced run -c FILE` or `pacend run -c FILE` | Reload certificates | Check TOML and restart |
-| `pacend --nginx` or `nginx` | Start a new serving generation | Check and send `-s reload` |
+| `pacend -c FILE` | Restart | Send `SIGHUP` |
+| `paced run -c FILE` or `pacend run -c FILE` | Restart | Send `SIGHUP` |
+| `nginx` or `pacend --nginx` | `-s reload` | `-s reload` |
 
-Signals in the table apply to Unix. On Windows, press Ctrl+C to stop PACED, validate with `.\paced.exe check -c static.toml` and restart with `run`.
+Only the last form, called [service mode](../pacend/README.md), can load a new configuration without stopping. For the others, check the file and then restart.
 
-Send SIGHUP only to a TLS-enabled gateway. A build without TLS can exit on this signal.
+Two exceptions apply to `SIGHUP`. A `minimal` PACED build has no TLS and exits when it receives the signal. Windows has no such signal, so stop PACED with Ctrl+C and start it again.
 
-For a compatibility build, use the same prefix, configuration and global directives as at startup. Substitute the actual prefix in both commands.
+## Reload in service mode
+
+Use the same prefix and configuration as at startup, because they identify the running server. Replace `/srv/pacend` with yours.
 
 ```sh
-pacend --nginx -p /srv/pacend -c conf/nginx.conf -t &&
-  pacend --nginx -p /srv/pacend -c conf/nginx.conf -s reload
+./nginx -t -p /srv/pacend -c conf/nginx.conf &&
+  ./nginx -p /srv/pacend -c conf/nginx.conf -s reload
 ```
 
-- A successful signal only confirms delivery. Check the error log and request a changed route over a new connection. On startup failure the previous generation keeps serving. Restart for changes to `pid`, `daemon` or `error_log`.
-- After rotating logs, send `-s reopen`. Both `-s quit` and `-s stop` begin shutdown. A second stop during draining can kill remaining children.
-- Verify that the service can read keys and site files and write logs and the PID file. Check the actual account after privilege changes. When started as root with `user` configured, the serving child binds ports and loads certificates before dropping privileges. It must still read site files and reopen logs as that user. A non-root start ignores `user` with a warning.
+The new configuration starts in a separate process. Once it is ready, it takes over new connections, and the old process finishes its requests and exits. During that time both use memory.
 
-## Match logs to requests
+**The reload command succeeds even if the new configuration cannot start.** It only delivers the signal. In that case the old configuration keeps running and the error log contains `reload failed, keeping previous configuration`. Check the log after each reload and request a page that you changed.
 
-Compatibility mode supports `log_format`, combined, multiple `access_log` destinations, conditions, overrides and `off`. Internal redirects produce one record for the initial path. A full asynchronous queue drops new records with a warning. Error log levels do not filter messages yet.
+Changes to `pid`, `daemon` and `error_log` need a full restart.
 
-The TOML gateway uses JSONL. Confirm `LogsDirectory` ownership when running the [systemd unit](../../gateway/pacend.service) with DynamicUser. Allow time for `drain_timeout_ms` before systemd kills the process.
+## Reload a certificate
 
-## Read the counters
+For a server that runs in the foreground, send the signal to its process, for example with `kill -HUP PID`. PACED prints `certificates reloaded` on success. If the new files are invalid, the old certificate stays in use. Open a new connection to verify, because existing ones keep the old certificate.
 
-Keep administrative endpoints on loopback or restrict access. In [the sample](../../conf/nginx.conf), `/status` uses `pacend_status`. `workers` counts threads, `requests` counts observed requests, `active` is a gauge, and `accepted` and `rejected` are connection counters. QUIC has `quic_active` and `quic_accepted`. A replacement process starts with fresh counters.
+## Stop
 
-For TOML, see the [metric dictionary](../../gateway/README.md) and [probe tutorial](../../gateway/tutorial.md). Probe an actual upstream route in addition to checking gateway health.
+Ctrl+C, `SIGTERM` and `-s quit` all let active requests finish. The time limit is `worker_shutdown_timeout` in an Nginx configuration and `drain_timeout_ms` in TOML. If you use a service manager, give it a longer limit than that, or it ends the process early.
+
+`-s stop` also begins with a normal shutdown. Sending it a second time ends the remaining processes at once.
+
+## Rotate logs
+
+In service mode, rename the file and then ask for a new one.
+
+```sh
+mv /srv/pacend/logs/access.log /srv/pacend/logs/access.log.1
+./nginx -p /srv/pacend -c conf/nginx.conf -s reopen
+```
+
+A gateway running TOML keeps writing to the renamed file until you restart it.
+
+Access logs are written in the background. If the disk cannot keep up, new entries are dropped instead of slowing down requests. In service mode a warning appears in the error log. With TOML, the [metrics](../../gateway/observability.md) count them.
+
+## Permissions
+
+If you start service mode as root and set `user`, the server opens its ports and reads the certificates as root and then switches to that user. This user must be able to read the site files and write the logs. If you do not start as root, `user` is ignored with a warning.
+
+Most problems after an installation come from this. Test with the real service account, not your own.
+
+## Watch the server
+
+With an Nginx configuration, `pacend_status` returns counters as JSON. The [sample configuration](../../conf/nginx.conf) offers them at `/status`. Restrict access before you use this on a public site.
+
+```sh
+curl http://127.0.0.1:8080/status
+```
+
+| Field | Meaning |
+|---|---|
+| `workers` | Worker threads |
+| `requests`, `active` | Requests in total and in progress |
+| `accepted`, `rejected` | TCP connections accepted, and refused at the connection limit |
+| `quic_accepted`, `quic_active` | HTTP/3 connections in total and open |
+
+The counters start at zero after a restart, and also after a reload because a new process takes over.
+
+A TOML gateway provides [health checks, Prometheus metrics and JSON logs](../../gateway/observability.md) instead. In both cases, also monitor a real request to each important origin. The server can be healthy while an origin is down.

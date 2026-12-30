@@ -1,4 +1,4 @@
-# Run from the unpacked bundle with ./pacend run -c static.toml
+# From the unpacked archive: paced run -c static.toml, or pacend run -c static.toml.
 listen = "127.0.0.1:8080"
 workers = 1
 

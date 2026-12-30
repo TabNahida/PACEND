@@ -1,45 +1,73 @@
 # Migrate from paced 1.4.1
 
-[简体中文](MIGRATION.zh.md) · [Gateway manual](README.md)
+[简体中文](MIGRATION.zh.md) · [TOML reference](README.md)
 
-Keep the TOML and resource tree from [PACE v1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced). Both standalone profiles accept TOML. Integrated builds also accept `pacend -t -c nginx.conf` and `pacend -c nginx.conf`.
+The gateway used to be part of the PACE repository, where the [last version was 1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced). It is now released here. Your TOML file works without changes, because all setting names, defaults and units are the same. Metric names and log fields are unchanged too.
 
-To keep the `paced` command, choose `full` or `minimal`. Validate the existing configuration with `./paced check -c FILE` in a new directory. Check the path `/etc/paced/pace.toml` in `paced.service` and stop the old service before switching. The table and steps below describe a migration to the integrated `pacend`.
+What changes is where the files live. You have two options.
 
-| Old deployment | New deployment |
-|---|---|
-| `paced check -c FILE` | `pacend check -c FILE` |
-| `paced run -c FILE` | `pacend run -c FILE` |
-| `paced --version` | `pacend --version` reports application version and crypto backend |
-| `paced --features` | `pacend --features` → `version`, `pace_version`, `gateway_only`, `features`, `crypto` |
-| `/usr/local/bin/paced`, `paced.service` | `/usr/local/bin/pacend`, `pacend.service` |
-| `/etc/pace/pace.toml` | `/etc/pacend/pace.toml` |
-| `/var/log/paced/access.jsonl` | `/var/log/pacend/access.jsonl` (`LogsDirectory=pacend`) |
-
-Exit codes are 0 for success, 1 for configuration or runtime failure and 2 for usage errors. Match exit status because Glaze and toml++ report syntax errors differently. Prometheus `paced_*` and JSONL keep their units, labels, buckets, fields, query stripping and opt-in client IP. Update collector paths containing the service name.
-
-## Settings
-
-Names, defaults, scopes and units are preserved. Unknown keys fail validation. Paths resolve beside the TOML file. Use full or integrated for DNS, TLS, HTTP/2 and HTTP/3. Check requirements separately for custom AWS-LC, OpenSSL 4, Botan or io_uring builds.
-
-| Scope | Unchanged keys | Purpose |
+| | Stay with `paced` | Move to `pacend` |
 |---|---|---|
-| root | listen, workers, max_connections, max_requests_per_connection, max_request_bytes, accept_timeout_ms, request_timeout_ms, send_timeout_ms, drain_timeout_ms, http3 | HTTP listeners and run options |
-| [tls], [site.tls] | certificate, key | TLS identities and SNI |
-| [[site]] | hosts | exact/wildcard sites, default 404 |
-| [[site.files]] | prefix, directory, index, max_file_bytes, cache_bytes, cache_control | static files |
-| [[site.proxy]] | prefix, upstreams, balance, strip_prefix, preserve_host, upstream_authority, forwarded, trusted_proxies, upstream_ca | reverse proxy |
-| [[site.proxy]] | max_connections, max_idle_connections, max_tunnels, max_response_bytes, relay_threshold, cache_bytes | pools, tunnels, relay, cache |
-| [[site.proxy]] | timeout_ms, idle_timeout_ms, fail_timeout_ms, stream_idle_timeout_ms, stream_timeout_ms, tunnel_idle_timeout_ms, tunnel_timeout_ms | deadlines in ms |
-| [observability] | listen, access_log, queue_capacity, log_client_ip | gateway observer, loopback admin and asynchronous JSONL |
+| Choose it when | You only need the TOML gateway. | You also want Nginx configurations or Lua. |
+| Archive | `full` or `minimal` | `integrated` |
+| Program | `/usr/local/bin/paced` | `/usr/local/bin/pacend` |
+| Service | `paced.service` | `pacend.service` |
+| Configuration | `/etc/paced/pace.toml` | `/etc/pacend/pace.toml` |
+| Log directory | `/var/log/paced` | `/var/log/pacend` |
 
-## Cutover and rollback
+Version 1.4.1 read `/etc/pace/pace.toml`, so the configuration moves in both cases. If you change to `pacend`, also update log collectors that use the old path. The metrics keep their `paced_` prefix.
 
-1. Verify the archive checksum and the runtime dependencies in `manifest.json`. Check `./pacend --features` and try [static.toml](static.toml) and [pace.toml](pace.toml) separately on loopback.
-2. Keep the old service intact. Copy the tree to `/etc/pacend`, retaining relative paths and permissions for files, certificates and CA roots. Check absolute paths and key groups. Run `./pacend check -c /etc/pacend/pace.toml`. It does not bind, open logs or connect to origins.
-3. Install the program and `pacend.service` unit. Review DynamicUser, LogsDirectory and TimeoutStopSec. Run `systemctl daemon-reload`, `systemctl stop paced` and `systemctl start pacend` in order. Check responses, logs and metrics before changing boot enablement.
-4. Restart for TOML changes. Use SIGHUP only for TLS certificate reloads. SIGINT and SIGTERM drain requests. To roll back, stop pacend and start paced with the original files.
+If your current build uses AWS-LC, OpenSSL 4, Botan or io_uring, check those requirements separately before you switch. The published archives with TLS are built with OpenSSL, and `--features` shows what each one supports.
 
-## Acceptance tests
+## Switch over
 
-In the source tree, `tests/gateway/pacend.py` covers configuration, examples, protocols, rollback, proxying, metrics, logs and shutdown. Use `tests/gateway/pacend_systemd.py` in a disposable systemd guest, `scripts/check_gateway_standalone.sh` for installed PACE, `scripts/check_gateway_bundle.sh` for the archive and `benchmarks/run_gateway_matrix.sh` for paired comparisons.
+The commands below stay with `paced`. For `pacend`, change the names according to the table.
+
+**1. Test the new program next to the old one.** Extract the [new archive](https://pacend.tab.homes/install/) and check your existing configuration. This does not open ports or touch the running service.
+
+```sh
+./paced --features
+./paced check -c /etc/pace/pace.toml
+```
+
+**2. Copy the configuration.** Relative paths start at the TOML file, so copy the served directories, certificates and CA files with it. Keep the permissions.
+
+```sh
+sudo cp -Rp /etc/pace /etc/paced
+./paced check -c /etc/paced/pace.toml
+```
+
+**3. Back up what you are about to replace.**
+
+```sh
+sudo cp -p /usr/local/bin/paced /usr/local/bin/paced-1.4.1
+sudo cp -p /etc/systemd/system/paced.service /etc/paced/paced-1.4.1.service
+```
+
+**4. Install and restart.** Carry over your own changes to the unit, such as groups for private keys. The [service page](deploy.md) explains its settings.
+
+```sh
+sudo systemctl stop paced
+sudo install -m 755 paced /usr/local/bin/paced
+sudo cp paced.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start paced
+```
+
+**5. Verify.** Request a page and a proxied route, then look at the metrics, the access log and `journalctl -u paced`.
+
+## Roll back
+
+Restore both saved files and restart. The old configuration in `/etc/pace` was not touched.
+
+```sh
+sudo systemctl stop paced
+sudo install -m 755 /usr/local/bin/paced-1.4.1 /usr/local/bin/paced
+sudo cp /etc/paced/paced-1.4.1.service /etc/systemd/system/paced.service
+sudo systemctl daemon-reload
+sudo systemctl start paced
+```
+
+## If you have scripts
+
+Exit codes are the same: 0 for success, 1 for a configuration or runtime error, 2 for wrong usage. The wording of syntax errors has changed, so let scripts check the exit code rather than the text. `--features` prints JSON with `version`, `pace_version`, `gateway_only`, `crypto` and `features`.

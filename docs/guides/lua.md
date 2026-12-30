@@ -1,14 +1,20 @@
-# Process requests with LuaJIT
+# Handle requests with Lua
 
-[简体中文](lua.zh.md) · [Documentation](../README.md)
+[简体中文](lua.zh.md) · [PACEND](../pacend/README.md)
 
-Build with `--lua=y`. The [sample](../../conf/openresty.conf) starts both the public handler on loopback port 9080 and a local origin on 9081. Only load trusted scripts. They have access to the LuaJIT standard libraries.
+PACEND can run Lua scripts to answer a request directly, or to inspect and change it before it is proxied. The interface follows OpenResty but covers only part of it. This guide tries out the bundled example and then lists what is available.
+
+Scripts have full access to the machine under the account that runs PACEND. Only use scripts you trust.
+
+## Run the example
+
+The PACEND archive contains [conf/openresty.conf](../../conf/openresty.conf). It opens port 9080 for you and port 9081 as a small origin, so nothing else needs to be running.
 
 ```sh
-xmake run pacend -c "$PWD/conf/openresty.conf"
+./pacend -c conf/openresty.conf
 ```
 
-In another terminal, try each location in order.
+Send these requests from a second terminal.
 
 ```sh
 curl 'http://127.0.0.1:9080/hello?name=PACE'
@@ -17,15 +23,47 @@ curl -d '{"name":"PACE"}' http://127.0.0.1:9080/json
 curl -H 'X-Tenant: Demo' 'http://127.0.0.1:9080/api/items?id=7'
 ```
 
-| Path | Expected result | What happens |
+| Path | Response | What the script does |
 |---|---|---|
-| `/hello` | `Hello, PACE!` | `ngx.req.get_uri_args` reads the query, `ngx.say` appends a newline. |
-| `/echo` | `hello` | [echo.lua](../../conf/echo.lua) reads and prints the original bytes. |
-| `/json` | `{"result":{"name":"PACE"}}` | Glaze backs `cjson` and `cjson.safe`. Invalid input here returns 400. |
-| `/api/items` | `origin GET /v1/items?id=7 (demo)` | The access script validates and lowercases the tenant header before proxying. |
+| `/hello` | `Hello, PACE!` | Reads a query argument and prints text |
+| `/echo` | `hello` | Returns the request body. The code is in a separate file, [echo.lua](../../conf/echo.lua). |
+| `/json` | `{"result":{"name":"PACE"}}` | Parses JSON and builds a new object. Invalid JSON gets a 400. |
+| `/api/items` | `origin GET /v1/items?id=7 (demo)` | Checks the `X-Tenant` header, converts it to lower case and passes the request on |
 
-## Choose a phase
+Now repeat the last request without `X-Tenant`. It returns 400 and never reaches the origin.
 
-Remove `X-Tenant` from the last request. The access phase returns 400 before contacting the origin. Use `access_by_lua_block` or `access_by_lua_file` for this kind of decision. Streaming proxy access scripts can inspect only headers.
+## Choose where the script runs
 
-Generate a response with `content_by_lua_block` or `content_by_lua_file`. The two phases share `ngx.ctx` for one request. Workers cache compiled scripts separately. Common `ngx.req`, `ngx.var`, `ngx.header`, `ngx.status`, `ngx.print`, `ngx.say`, `ngx.exit` and `ngx.redirect` operations are available. Cosockets, shared dictionaries and the complete lua-resty ecosystem are outside this subset.
+| Directive | Runs | Use it to |
+|---|---|---|
+| `access_by_lua_block`, `access_by_lua_file` | Before the request is handled | Reject a request or change its headers |
+| `content_by_lua_block`, `content_by_lua_file` | Instead of a file or proxy | Produce the response |
+
+An access script that calls `ngx.exit` with an error status ends the request. If it simply returns, the request continues. Both kinds of script can share values for the same request through `ngx.ctx`.
+
+If the location streams request bodies with `proxy_request_buffering off`, an access script sees the headers but not the body.
+
+Scripts are compiled when the configuration loads, so `-t` finds syntax errors. Restart or reload after editing a file.
+
+## What is available
+
+| Purpose | Functions |
+|---|---|
+| Read the request | `ngx.req.get_method`, `get_headers`, `get_uri_args`, `get_post_args`, `read_body`, `get_body_data` |
+| Change the request | `ngx.req.set_header`, `clear_header`. `Host` cannot be changed. |
+| Read variables | `ngx.var.uri`, `request_uri`, `request_method`, `request_body`, `scheme`, `host`, `remote_addr`, `args`, `query_string`, `http_NAME`, `arg_NAME` |
+| Write the response | `ngx.status`, `ngx.header`, `ngx.print`, `ngx.say` |
+| End the request | `ngx.exit`, `ngx.redirect` and constants such as `ngx.HTTP_BAD_REQUEST` |
+| JSON | `require "cjson"` or `require "cjson.safe"` |
+
+Call `ngx.req.read_body()` before you read the body or POST arguments.
+
+## What is missing
+
+Check this list before you move OpenResty code.
+
+- Network access from Lua (cosockets), and the `lua-resty-*` libraries that depend on it
+- Shared dictionaries (`ngx.shared`). Global variables are reset for every request, so they cannot serve as counters either.
+- `ngx.log` and `ngx.timer`
+- Other phases, such as `init_by_lua`, `rewrite_by_lua`, `header_filter_by_lua` and `log_by_lua`
+- `lua_package_path` and the string form `content_by_lua '…'`

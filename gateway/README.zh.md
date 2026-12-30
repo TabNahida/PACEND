@@ -1,69 +1,25 @@
-<!-- source-hash: c139e3fae79a -->
+<!-- source-hash: 48ed4ab6637b -->
 
-# PACED · TOML 网关配置参考
+# PACED · TOML 配置参考
 
-[English](README.md) · [从 paced 迁移](MIGRATION.zh.md) · [代理与监控教程](tutorial.zh.md)
+[English](README.md) · [第一课](https://pacend.tab.homes/zh/tutorial/03-gateway/) · [代理教程](tutorial.zh.md) · [指标与日志](observability.zh.md) · [systemd 服务](deploy.zh.md)
 
-Windows x64 提供 full（默认）和 minimal 两种 ZIP。解压后在 PowerShell 中运行 `.\paced.exe --features`，查看 `pace_version`。v0.1.0-alpha.2 发行包使用 PACE 1.4.1，Windows 只支持 `workers = 1`。使用 PACE 1.5.0-alpha.1 构建的版本支持 Windows TCP 多 worker。首个 worker 接受新连接，可在首次读写前转交给负载较轻的 worker。Windows 上 HTTP/3 自动模式仍由首个 worker 处理。详见 [PACE #154](https://github.com/TabNahida/PACE/issues/154)。
-
-Unix 上的独立程序为 `paced`。使用集成包时将以下命令中的 `./paced` 替换为 `./pacend`。集成版另附 `nginx`、`openresty` 两个软链接，可用 `./pacend -t -c conf/nginx.conf` 校验，运行 `./pacend -c conf/nginx.conf` 启动站点。Lua 示例使用 `conf/openresty.conf`。
-
-解包后执行以下命令，访问 http://127.0.0.1:8080/ ，用 Ctrl+C 停机。要试用代理示例，先在本机 9001 和 9002 端口启动源站，将两条命令中的 `static.toml` 换成 `pace.toml`，再用 `curl -H 'Host: localhost' http://127.0.0.1:8080/api/` 访问。
+这一页列出网关的全部配置项。命令以 `paced` 为例，使用 PACEND 安装包时把 `./paced` 换成 `./pacend`，Windows 上写 `.\paced.exe`。TOML 写法在各处都一样。
 
 ```sh
-./paced --version
-./paced --features
 ./paced check -c static.toml
 ./paced run -c static.toml
 ```
 
-在 PACEND 源码根目录执行 `xmake f -y -m release --gateway_profile=full` 和 `xmake build pacend` 即可构建。精简版选 `minimal`，只支持 HTTP/1。Unix 默认的 `integrated` 同时支持 nginx.conf。各版本共用 Glaze TOML 解析器，通过已安装的 PACE 库提供服务。独立版可用 `python3 scripts/package_gateway.py 可执行文件路径` 打包并生成 SHA-256 校验文件。
+`check` 会读取配置、目录和证书，没有问题就输出 `configuration OK`。它不占用端口，不创建日志，也不连接源站，每次改完配置都可以先跑一遍。
 
-## 配置规则
+## 完整示例
 
-- 顶层 `listen` 必填，支持单个数字地址和端口，如 `127.0.0.1:8080` 或 `[::1]:8080`。端口范围为 1–65535。通配地址可能同时开放 IPv4 和 IPv6。可选 `workers` 默认 1，范围为 1–256。使用旧版 Windows 包时保留默认值。`max_requests_per_connection` 默认 1000，范围 1–10000000，对每个 HTTP/1、HTTP/2 或 HTTP/3 连接分别生效。
-- 每个 `[[site]]` 都需要非空的 `hosts` 字符串数组和至少一个路由。支持精确主机名、IP 和 `*.example.com`。主机名不写端口。未匹配时使用空的默认站点，普通请求返回 404。TLS 证书不覆盖请求主机时可能先返回 421。
-- `[[site.proxy]]` 需要 `prefix` 和非空的 `upstreams` URL 数组。按完整路径段匹配，最长前缀优先。`strip_prefix` 默认 false，`balance` 默认 `round_robin`，可选 `least_connections`。每个 worker 对每个上游的 `max_connections` 默认 64，范围 1–1000000。空闲池上限默认为 16 与该值中的较小值。`timeout_ms` 默认 30000，范围 1–86400000，限制缓冲交换或流式响应头。响应缓存默认关闭。
-- `[[site.files]]` 需要 `prefix` 和 `directory`。只挂载可公开的小文件目录。程序同步读取文件，默认单文件上限 8 MiB。所有相对路径以配置文件目录为基准。
-- 源站使用主机名、HTTPS 或 HTTP/2 时请选择完整版或集成版。要启用 HTTPS 监听，在首个站点前添加 `[tls]`，设置 `certificate` 和 `key` 为 PEM 证书链和未加密私钥路径。可在各站点用 `[site.tls]` 覆盖这两个字段。未设置顶层 TLS 时监听明文 HTTP。
-
-## 资源上限和源站
-
-监听器选项写在**所有表之前**。时间为 1–86400000 的整数毫秒值。显式字节上限为 1–2147483647，缓存预算还允许 0，默认关闭。
-
-| 监听器选项 | 默认值 | 作用 |
-|:--|:--|:--|
-| `max_connections` | 不限 | 所有 worker 合计的 TCP 连接数，最多 10000000，不含 QUIC |
-| `max_request_bytes` | 缓冲 1 MiB，流式不限 | 统一限制收到的请求正文，包括流式上传 |
-| `accept_timeout_ms` | 5000 | TCP 协议识别、可选 TLS 握手及首个请求头 |
-| `request_timeout_ms` | 300000 | 接收请求的时间上限 |
-| `send_timeout_ms` | 60000 | 写响应时允许无进展的时长 |
-| `drain_timeout_ms` | 30000 | 停机时等待在途请求的时间 |
-| `http3` | false | 需要 `full` 或 `integrated` 构建并配置 `[tls]`，在同端口监听 UDP 并通过 Alt-Svc 宣告 h3 |
-
-下表选项写在对应的 `[[site.proxy]]` 中。连接池与隧道上限按每个 worker、每个上游分别计算。
-
-| 反代选项 | 默认值 | 作用 |
-|:--|:--|:--|
-| `max_idle_connections` | min(16, max_connections) | 保留的空闲连接数，范围为 0 到 `max_connections` |
-| `max_tunnels` | 32 | 升级握手及已建立的隧道数，范围为 0–1000000，0 拒绝升级 |
-| `relay_threshold` | 0 | POSIX 明文 HTTP/1.1 直连代理可设为 `131072`，对达到阈值且长度已知的 GET 200 响应边读边发。仅限无请求正文且未启用缓存的路径。发出后若截断会断开连接。0 保留缓冲 |
-| `max_response_bytes` | 8388608 | 上游正文上限，响应头发出后超限会中断流 |
-| `idle_timeout_ms` | 30000 | 空闲连接超过此时长后不再复用 |
-| `fail_timeout_ms` | 1000 | 故障上游的被动摘除时长 |
-| `stream_idle_timeout_ms`、`tunnel_idle_timeout_ms` | 60000、300000 | 流式响应头发出后或隧道建立后允许的空闲时长 |
-| `stream_timeout_ms`、`tunnel_timeout_ms` | 不限 | 流或隧道的总时长，即使活跃也受限 |
-| `preserve_host` | false | 将原始 Host 传给上游，默认使用上游地址 |
-| `upstream_authority` | 未设置 | 固定上游 Host 或 :authority，例如 `"backend:8080"`。不能与 `preserve_host = true` 同用。连接地址和 TLS 验证名称不变 |
-| `forwarded` | `"none"` | 默认剥离传入的身份头，可选 `"forwarded"`、`"x_forwarded"` 或 `"both"` 重新生成 |
-| `trusted_proxies` | 不信任任何对端 | 启用身份头后可填非空 CIDR 数组，仅保留并扩展来自这些对端的所选字段 |
-| `upstream_ca` | 系统根证书 | TLS 上游的 PEM 信任文件，路径相对配置文件，变更后需重启 |
-| `cache_bytes` | 0 | 当前挂载点共享的响应缓存预算，仅缓存符合条件的公开 GET 响应 |
-
-WebSocket、SSE 和流式上传可直接使用普通代理路由。HTTPS 源站用 `https://`，可指定私有 CA。客户端直连时省略 `trusted_proxies`。`full` 和 `integrated` 均可同时使用 HTTP/2 和 HTTP/3。下面的示例需配合自己的证书文件使用。
+下面的网关在同一个端口提供 HTTPS 和 HTTP/3。页面来自 `public` 目录，`/api` 下的请求转发给两个源站。运行它需要 `full` 或 PACEND，以及你自己的证书文件。
 
 ```toml
-listen = "127.0.0.1:8443"
+listen = "0.0.0.0:8443"
+workers = 1
 http3 = true
 max_request_bytes = 10485760
 
@@ -71,69 +27,163 @@ max_request_bytes = 10485760
 certificate = "certs/chain.pem"
 key = "certs/key.pem"
 
-[[site]]
-hosts = ["app.example.com"]
-
-[[site.proxy]]
-prefix = "/"
-upstreams = ["https://127.0.0.1:9443"]
-upstream_ca = "certs/origin-ca.pem"
-forwarded = "x_forwarded"
-```
-
-`[[site.files]]` 支持 `index`（默认 `"index.html"`，空串禁用目录首页）、`max_file_bytes`（默认 8388608）、`cache_control`（默认 `"no-cache"`，空串省略此头）和 `cache_bytes`（默认 0）。本地缓存与发给客户端的 Cache-Control 独立。两类本地缓存最长保存 60 秒，单个对象上限为 1 MiB。文件修改或删除后仍可能命中旧内容。缓存预算仅计算条目占用，不限制进程总内存。
-
-## 指标和访问日志
-
-两项默认关闭。将可选的配置表放在顶层选项之后、第一个站点之前。仅需指标时保留表内的 `listen` 即可，仅需日志时删除表内的 `listen`。
-
-```toml
 [observability]
 listen = "127.0.0.1:9090"
 access_log = "access.jsonl"
-queue_capacity = 4096
-log_client_ip = false
+
+[[site]]
+hosts = ["app.example.com"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
+
+[[site.proxy]]
+prefix = "/api"
+strip_prefix = true
+upstreams = ["http://10.0.0.11:9001", "http://10.0.0.12:9001"]
+balance = "least_connections"
+forwarded = "x_forwarded"
 ```
 
-管理监听器使用独立的 I/O 上下文，最多允许 32 条 TCP 连接，仅接受 `127.0.0.1` 或 `[::1]`，端口必须与业务端口不同。绑定失败会终止启动。管理端点没有认证，请仅在本机访问，不要通过公开路由转发。
+记住四条规则，可以避开大部分错误。
 
-```sh
-curl http://127.0.0.1:9090/healthz
-curl http://127.0.0.1:9090/metrics
-```
+- **顺序有影响。** `listen`、`workers` 这类配置必须写在第一个 `[表]` 之前。按 TOML 的规则，写在 `[tls]` 后面的内容都属于 `tls`。
+- **路径从配置文件算起。** 上面的 `public` 指 TOML 文件旁边的目录，和你在哪里执行命令无关。
+- **不认识的名字会报错。** 配置项拼错时 `check` 会失败，不会被忽略。
+- **每个代理或文件路由都属于它上方最近的 `[[site]]`。** 要服务另一个域名，就再写一个 `[[site]]`。
 
-`/healthz` 在管理监听器运行时返回 `ok`，不探测源站。`/metrics` 提供 Prometheus 文本，抓取请求不计入业务指标。站点标签使用配置中第一个规范化主机名或 `_default`。上游标签另含配置前缀及从 1 开始的挂载点内上游序号。请求路径、任意 Host 和客户端地址不会成为指标标签。
+## 请求如何找到路由
 
-| 指标 | 说明 |
-|:--|:--|
-| `paced_tcp_connections_active`、`paced_tcp_connections_total`、`paced_tcp_connections_rejected_total` | 业务 TCP 当前连接数、累计接纳数和达到容量上限的拒绝数，不含 QUIC 和管理监听器 |
-| `paced_build_info{crypto="…"}` | 当前构建的主密码学提供方，值为 1 |
-| `paced_upstream_connections_open`、`paced_upstream_connections_idle`、`paced_upstream_connections_created_total` | 按上游汇总所有 worker 持有、空闲和累计成功建立的 HTTP/1 连接。持有数包含空闲数，空闲连接在借出或清理前一直计入池中 |
-| `paced_quic_connections_active`、`paced_quic_connections_total`、`paced_quic_accept_errors_total` | HTTP/3 当前处理及累计接纳的 QUIC 连接数，以及监听器报告的可恢复接纳错误。不含握手中的连接和被静默丢弃的数据包 |
-| `paced_tls_handshake_failures_total` | 正常排空期间以外的 TCP TLS 握手失败次数 |
-| `paced_protocol_errors_total{protocol="http1"}` | 标签为 `http1`、`http2`、`http3`。统计 HTTP/1 解析和大小限制拒绝，以及 HTTP/2、HTTP/3 的流和连接协议错误。应用返回的错误状态和正常断开不计入 |
-| `paced_requests_total`、`paced_requests_active`、`paced_aborted_total` | 按状态码类别统计的已结束请求、处理中请求及异常中断数 |
-| `paced_request_duration_seconds` | 累计耗时直方图，桶边界从 100 µs 到 10 秒，另含 +Inf |
-| `paced_upstream_requests_total`、`paced_upstream_requests_active`、`paced_upstream_aborted_total`、`paced_upstream_request_duration_seconds` | 按选中的上游汇总同一请求的处理指标。命中缓存或选站后未分配上游的请求不计入上游统计 |
-| `paced_cache_hits_total`、`paced_upstream_reuses_total` | 反代缓存命中数及最后一次尝试复用 HTTP/1 上游连接的次数 |
-| `paced_access_log_dropped_total`、`paced_access_log_write_failures_total` | 入队前丢弃的记录数，以及写入或刷新失败的批次所含记录数 |
+1. 先用 `Host` 请求头选站点，可以写完整域名，也可以写 `*.example.com` 这样的通配。没有站点列出这个主机名时，返回 404。
+2. 在站点内选最长的匹配 `prefix`，代理路由和文件路由一起比较。前缀按完整的路径段匹配，所以 `/api` 能匹配 `/api/users`，不会匹配 `/apiary`。
+3. 代理路由从 `upstreams` 中选一个源站，文件路由在 `directory` 下查找对应文件。
 
-按站点估算 p99 可用 `histogram_quantile(0.99, sum by (le, site) (rate(paced_request_duration_seconds_bucket[5m])))`。指标保存在内存中，重启清零。
+使用 HTTPS 时，如果证书不包含请求的主机名，可能在选站点之前就返回 421。
 
-访问日志按追加模式写入，每个处理过的请求一行 JSON。字段包含结束时间（Unix 毫秒）、站点、方法（最多 32 字节）、原路径（最多 2048 字节）、协议、状态码、处理耗时（微秒）、前缀、上游序号（未分配时为 0）、连接复用、缓存命中和中断标志。默认不记录请求头、查询参数、正文和客户端 IP。`log_client_ip = true` 可记录套接字对端地址，不读取转发头。路径本身可能包含敏感信息，请将日志保存在静态目录之外并限制读取权限。
+## 监听配置
 
-POSIX 明文 HTTP/1.1 直连代理的计时持续到下游写完或中断。日志额外记录 `bytes_sent`（下游 TCP 已接受的最终响应字节数，含头部和部分写入，不含 1xx）、`body_bytes_sent`（仅正文，不含分块格式和尾部字段）和 `relayed`（是否已开始边读边发）。这些计数无法确认对端已收到数据。其他路径在站点处理器退出时结束计时，省略这三个字段。响应头发出前中断记为状态 0。进入站点处理器之前的解析失败、准入拒绝和 TLS 握手失败不生成访问日志。
+这些配置写在文件最上方。
 
-队列容量为 1–65536 条。启动时预留两个批次的空间，后台线程写上一批时，工作线程可继续填充下一批。队列满时丢弃新记录。后台线程最多等待 10 毫秒来合并记录，积累到队列容量的一半（向下取整，最少 1 条，最多 512 条）时提前写入。如果这段时间没有新记录，线程会休眠到下一条记录到达或服务停机。正常停机会排空并刷新日志，不调用 `fsync`。`check` 不创建文件，`run` 需要写入权限。使用 systemd 时可启用样例中的 `LogsDirectory` 并设置 `access_log = "/var/log/pacend/access.jsonl"`。轮转文件后需重启以重新打开日志。
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `listen` | 必填 | 一个 IP 地址加端口，例如 `127.0.0.1:8080` 或 `[::1]:8080`。通配地址可能同时接受 IPv4 和 IPv6。 |
+| `workers` | 1 | 工作线程数，1 到 256。v0.1.0-alpha.2 的 Windows 安装包[只能用 1](https://pacend.tab.homes/zh/install/#版本差异与-windows-worker-限制)。 |
+| `http3` | `false` | 同时监听相同端口的 UDP，并告知客户端可以使用 HTTP/3。需要配置 `[tls]`。 |
+| `max_connections` | 不限 | 所有 worker 合计的 TCP 连接数，最大 10000000，不计 QUIC 连接 |
+| `max_requests_per_connection` | 1000 | 一个连接处理多少个请求后关闭，最大 10000000 |
+| `max_request_bytes` | 见下文 | 请求正文的大小上限，最大 2147483647 |
 
-## 校验和停机
+不设置 `max_request_bytes` 时，需要缓冲的正文最多 1 MiB，流式上传没有上限。设置后，两种情况使用同一个上限。
 
-`check` 检查配置、静态目录、证书和编译特性，不绑定端口，不探测上游。未知字段、重复站点和无效配置会导致非零退出。端口冲突在 `run` 时报告。在 POSIX 系统上启用 TLS 后，SIGHUP 只重载证书，失败时保留原证书。修改 TOML 后需重启。SIGTERM 或 Ctrl+C 触发优雅停止，默认等待在途请求最多 30 秒。
+超时的单位都是毫秒，取 1 到 86400000（一天）之间的整数。
 
-在 CentOS 7 的 systemd 219 上，Linux **PACEND 集成包**提供 `pacend-el7.service`，读取 Nginx 配置。创建名为 `pacend` 的专用系统用户和同名组。将可执行文件安装到 `/usr/local/bin/pacend`，把 `conf/` 里的内容放入 `/etc/pacend/`，并允许该账户读取。沿用示例的前台运行方式和非特权端口。把服务文件放进 `/etc/systemd/system/`，依次执行 `systemctl daemon-reload`、`systemctl start pacend-el7` 和 `curl -fsS http://127.0.0.1:8080/health`。下方 TOML 服务示例需要新版 systemd 的功能。
+| 配置项 | 默认值 | 限制什么 |
+|---|---|---|
+| `accept_timeout_ms` | 5000 | 新连接从建立、TLS 握手到收完首个请求头的时间 |
+| `request_timeout_ms` | 300000 | 接收一个完整请求的时间 |
+| `send_timeout_ms` | 60000 | 客户端一直不接收响应数据时，最多等多久 |
+| `drain_timeout_ms` | 30000 | 收到停机信号后，留给处理中请求的时间 |
 
-独立版使用 `paced.service`，对应 `/usr/local/bin/paced` 和 `/etc/paced/pace.toml`。相关日志目录与服务控制命令也使用 `paced`。
+## TLS
 
-集成版 `pacend.service` 样例使用 `/usr/local/bin/pacend` 和 `/etc/pacend/pace.toml`，启动前检查配置，用动态用户在非特权端口运行。将文件放在家目录之外并保证该账户可读。私钥可通过 `SupplementaryGroups=` 指定专用组并限制读取权限。`TimeoutStopSec` 应大于排空时长。仅在部署 TLS 时取消 `ExecReload` 的注释，此后 `systemctl reload pacend` 发送 SIGHUP，证书重载结果见服务日志。未编入 TLS 的程序收到此信号会退出。
+`[tls]` 写在监听配置之后、第一个站点之前。有这个表，端口就提供 HTTPS，没有则是明文 HTTP。HTTP/2 会自动协商。
 
-运行 `python3 tests/gateway/pacend.py /path/to/paced` 验证最小构建。启用 TLS 的构建需追加 `--tls`，使用链接 OpenSSL 的 Python。macOS 自带 LibreSSL 2.8.3 在本机未通过 PACE 的 TLS 1.2 EMS 和安全重协商检查。启用 HTTP/2 时追加 `--http2` 验证帧解析错误，启用 HTTP/3 时追加 `--http3`。安装 aioquic 1.10.0 后再加 `--aioquic` 可验证 QUIC 连接和 HTTP/3 协议错误。可追加 `--curl /path/to/curl`，使用支持相应协议的 curl 验证实际协商的 HTTP/2 以及选用的 HTTP/3。
+| 配置项 | 说明 |
+|---|---|
+| `certificate` | PEM 文件，依次包含站点证书和中间证书 |
+| `key` | PEM 文件，内容是未加密的私钥 |
+
+某个站点要用单独的证书时，在对应的 `[[site]]` 下面添加 `[site.tls]`，同时写上这两项。顶层的 `[tls]` 仍然需要保留，用于其他域名。
+
+证书续期后可以[直接重载，不用重启](https://pacend.tab.homes/zh/guides/operations/)。
+
+## 站点
+
+| 配置项 | 说明 |
+|---|---|
+| `hosts` | 必填。域名、通配域名或 IP 地址的列表，不带端口。同一个名字只能出现在一个站点中。 |
+
+每个站点至少要有一条 `[[site.files]]` 或 `[[site.proxy]]` 路由。
+
+## 文件路由
+
+| `[[site.files]]` | 默认值 | 说明 |
+|---|---|---|
+| `prefix` | 必填 | 对外的 URL 路径，例如 `/` 或 `/assets` |
+| `directory` | 必填 | 要读取的目录，执行 `check` 时必须已经存在 |
+| `index` | `"index.html"` | 访问目录时返回的文件，设为空字符串则关闭 |
+| `max_file_bytes` | 8388608 | 超过这个大小的文件不提供 |
+| `cache_control` | `"no-cache"` | 发给客户端的 `Cache-Control` 响应头，设为空字符串则不发送 |
+| `cache_bytes` | 0 | 网关内部缓存文件的内存预算，0 表示关闭 |
+
+文件会整个读入内存，所以这种路由适合网页和静态资源，不适合大文件下载。目录里的所有内容都会公开，配置、日志和私钥要放到别处。
+
+## 代理路由
+
+| `[[site.proxy]]` | 默认值 | 说明 |
+|---|---|---|
+| `prefix` | 必填 | 要转发的 URL 路径 |
+| `upstreams` | 必填 | 源站 URL 列表，例如 `http://127.0.0.1:9001` 或 `https://api.internal`。使用域名、HTTPS 或 HTTP/2 时需要 `full` 或 PACEND。 |
+| `strip_prefix` | `false` | 转发前去掉 `prefix`。以 `/api` 为例，请求 `/api/users` 时源站收到 `/users`。 |
+| `balance` | `"round_robin"` | 设为 `"least_connections"` 时，请求发给当前最空闲的源站 |
+| `upstream_ca` | 系统根证书 | 验证 HTTPS 源站时信任的 CA，PEM 格式，修改后需要重启 |
+
+WebSocket、SSE 和流式上传直接使用普通的代理路由，不需要额外配置。
+
+### 发给源站的请求头
+
+默认情况下，源站看到的 `Host` 是它自己的地址，也不会收到客户端身份信息。客户端带来的 `X-Forwarded-For` 等请求头会被删掉，因为任何人都能伪造它们。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `preserve_host` | `false` | 把客户端请求的主机名原样传给源站 |
+| `upstream_authority` | 未设置 | 始终发送固定的主机名，例如 `"backend:8080"`。不能和 `preserve_host = true` 同时使用，也不会改变实际连接的地址和 TLS 证书校验的名字。 |
+| `forwarded` | `"none"` | 设为 `"x_forwarded"`、`"forwarded"` 或 `"both"`，把客户端信息告诉源站 |
+| `trusted_proxies` | 无 | 可信网段，例如 `["10.0.0.0/8"]`。来自这些地址的转发头会保留并追加。需要先设置 `forwarded`。 |
+
+只有网关前面还有另一层代理时才需要设置 `trusted_proxies`。客户端直连时请不要写。
+
+### 连接与故障
+
+连接数上限按每个 worker、每个源站分别计算。例如 4 个 worker、2 个源站，使用默认值 64，网关最多会建立 4 × 2 × 64 = 512 个连接。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `max_connections` | 64 | 并发连接数，1 到 1000000 |
+| `max_idle_connections` | 16 | 保留多少空闲连接供复用，0 到 `max_connections`。`max_connections` 小于 16 时，默认值随之降低。 |
+| `max_tunnels` | 32 | 同时存在的 WebSocket 等升级连接数，0 到 1000000，设为 0 则拒绝升级 |
+| `max_response_bytes` | 8388608 | 响应正文的大小上限。流式响应超出时，客户端连接会被中断。 |
+| `fail_timeout_ms` | 1000 | 源站出错后，暂停向它转发多久 |
+
+### 超时
+
+| 配置项 | 默认值 | 限制什么 |
+|---|---|---|
+| `timeout_ms` | 30000 | 缓冲响应的整个往返过程，或流式响应等待响应头的时间 |
+| `idle_timeout_ms` | 30000 | 空闲连接超过这个时长后不再复用 |
+| `stream_idle_timeout_ms` | 60000 | 流式响应中途没有数据的时间 |
+| `stream_timeout_ms` | 不限 | 流式响应的总时长，有数据传输时也计算 |
+| `tunnel_idle_timeout_ms` | 300000 | 升级后的连接没有数据的时间 |
+| `tunnel_timeout_ms` | 不限 | 升级后的连接的总时长 |
+
+### 流式转发大响应
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `relay_threshold` | 0 | 响应达到这个字节数时，边接收边转发。0 表示始终先缓冲。 |
+| `cache_bytes` | 0 | 在内存中缓存这条路由的公开 GET 响应，0 表示关闭 |
+
+先缓冲的好处是源站中途出错时，网关还来得及返回 502。边收边发更省内存，也能更早开始传输，但出错时 200 状态码已经发出，客户端只会看到连接中断。需要传输大文件时，可以从 `131072` 开始尝试。
+
+流式转发只用于满足以下条件的请求：GET 且没有正文，响应为 200 且长度已知，两端都是明文 HTTP/1.1，路由没有开启缓存。它支持 Linux、macOS 和 FreeBSD。不满足条件的响应按原来的方式处理。
+
+## 内存缓存
+
+文件路由和代理路由的缓存相互独立，限制相同：每个条目最多保留 60 秒，大小不超过 1 MiB。因此文件修改或删除后，旧内容最多还会出现一分钟。预算只计算条目本身，不等于进程的总内存。
+
+`cache_bytes` 控制网关内部的缓存，`cache_control` 告诉浏览器可以缓存什么，两者互不影响。
+
+## 修改运行中的网关
+
+TOML 改动在重启后生效。重启前先执行 `check`，避免因为配置写错导致服务中断。证书可以[通过信号重载](https://pacend.tab.homes/zh/guides/operations/)。命令行选项和退出码见[命令行参考](https://pacend.tab.homes/zh/reference/cli/)。

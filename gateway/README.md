@@ -1,92 +1,23 @@
-# PACED · TOML gateway reference
+# PACED · TOML reference
 
-[简体中文](README.zh.md) · [Migration from paced](MIGRATION.md) · [Proxy and metrics tutorial](tutorial.md)
+[简体中文](README.zh.md) · [First lesson](https://pacend.tab.homes/tutorial/03-gateway/) · [Proxy lesson](tutorial.md) · [Metrics and logs](observability.md) · [systemd services](deploy.md)
 
-On Windows x64, choose full (default) or minimal. Unzip the package and check `pace_version` with `.\paced.exe --features` in PowerShell. The v0.1.0-alpha.2 archives use PACE 1.4.1 and require `workers = 1` on Windows. Builds with PACE 1.5.0-alpha.1 support multiple TCP workers. The first worker accepts connections and can hand them to a less loaded worker before the first I/O. Automatic HTTP/3 stays on the first worker on Windows. See [PACE #154](https://github.com/TabNahida/PACE/issues/154).
-
-On Unix the standalone executable is `paced`. In an integrated archive use `./pacend` instead of `./paced` below. Integrated archives also include `nginx` and `openresty` symlinks. Validate with `./pacend -t -c conf/nginx.conf` and start with `./pacend -c conf/nginx.conf`. For the Lua example use `conf/openresty.conf`.
-
-From an unpacked distribution run the following commands. Open http://127.0.0.1:8080/ and stop with Ctrl+C.
-For the proxy example, start two origins on ports 9001 and 9002, substitute `pace.toml` for `static.toml`
-and request http://localhost:8080/api/ with Host set to localhost.
+This page lists every setting in a gateway configuration. The commands are written for `paced`. In a PACEND archive use `./pacend` instead of `./paced`, and on Windows use `.\paced.exe`. The TOML is the same everywhere.
 
 ```sh
-./paced --version
-./paced --features
 ./paced check -c static.toml
 ./paced run -c static.toml
 ```
 
-From the PACEND source root, build with `xmake f -y -m release --gateway_profile=full` and
-`xmake build pacend`. Use `minimal` for HTTP/1 only. On Unix the default `integrated` also accepts nginx.conf.
-The profiles share one Glaze TOML reader and use the installed PACE library.
-Use `python3 scripts/package_gateway.py PATH_TO_BINARY` for a standalone archive with a SHA-256 sidecar.
+`check` reads the file, the directories and the certificates, then prints `configuration OK`. It does not open a port, create a log file or contact an origin. Run it after every edit.
 
-## Configuration
+## A complete example
 
-- Set `listen` to one numeric address and port, such as `127.0.0.1:8080` or `[::1]:8080`.
-  Ports range from 1 to 65535. Wildcards may listen on both IPv4 and IPv6.
-  `workers` defaults to 1 (range 1–256). Keep the default with the older Windows packages. `max_requests_per_connection` defaults to 1000 (1–10000000)
-  and applies to each HTTP/1, HTTP/2 or HTTP/3 connection.
-- Each `[[site]]` needs a nonempty array of `hosts` and at least one route. Use exact names,
-  IP addresses or patterns like `*.example.com`, without ports. Unmatched hosts reach an
-  empty default site (404). TLS requests outside the certificate coverage may receive 421 first.
-- Each `[[site.proxy]]` needs a `prefix` and a nonempty array of `upstreams` URLs.
-  The longest whole-segment prefix wins. `strip_prefix` defaults to false. Set `balance` to
-  `round_robin` (default) or `least_connections`. Per worker and upstream, `max_connections`
-  defaults to 64 (1–1000000). The idle pool defaults to the smaller of that limit and 16.
-  `timeout_ms` defaults to 30000 (1–86400000) for buffered exchanges or streamed response
-  headers. Response caching is off by default.
-- Each `[[site.files]]` needs a `prefix` and `directory`. Publish only small public files.
-  Reads are synchronous with an 8 MiB default limit per file. Relative paths start at the
-  directory containing the configuration.
-- Use the full or integrated build for DNS, HTTPS and HTTP/2.
-  To serve HTTPS, add `[tls]` before the first site. Set `certificate` and `key` to the PEM
-  chain and unencrypted private key paths. Override both for a site in `[site.tls]`.
-  Without a top-level TLS table the listener serves cleartext HTTP.
-
-## Resource limits and upstreams
-
-Set listener options **before** any table. Times are integer milliseconds from 1 to 86400000.
-Explicit byte limits are 1–2147483647. Cache budgets also accept 0, the default.
-
-| Listener option | Default | Meaning |
-|:--|:--|:--|
-| `max_connections` | unlimited | TCP connections across workers, up to 10000000. Excludes QUIC. |
-| `max_request_bytes` | 1 MiB buffered, unlimited streamed | Set one limit on received bodies, including streamed uploads. |
-| `accept_timeout_ms` | 5000 | TCP classification, TLS handshake if enabled and first request head |
-| `request_timeout_ms` | 300000 | Time to receive the request |
-| `send_timeout_ms` | 60000 | Time without progress on a response write |
-| `drain_timeout_ms` | 30000 | Time to finish pending requests on shutdown |
-| `http3` | false | Requires `full` or `integrated` with `[tls]`. Also opens UDP on the TCP port and advertises h3 via Alt-Svc. |
-
-Use these settings inside the corresponding `[[site.proxy]]` table. Pool and tunnel capacities
-apply separately to each worker and upstream.
-
-| Proxy option | Default | Meaning |
-|:--|:--|:--|
-| `max_idle_connections` | min(16, max_connections) | Number of idle connections retained, 0 to `max_connections` |
-| `max_tunnels` | 32 | Concurrent upgrade handshakes and tunnels, 0–1000000. Zero rejects upgrades. |
-| `relay_threshold` | 0 | Set to `131072` to relay known-length 200 replies of at least 128 KiB for bodyless GETs on uncached direct plain HTTP/1.1 routes on POSIX. Truncation after commitment closes the connection. Zero keeps buffering |
-| `max_response_bytes` | 8388608 | Upstream body limit. A failure after headers have been sent interrupts the stream. |
-| `idle_timeout_ms` | 30000 | Discard older idle connections before reuse |
-| `fail_timeout_ms` | 1000 | Passive cooldown for a failing upstream |
-| `stream_idle_timeout_ms`, `tunnel_idle_timeout_ms` | 60000, 300000 | Inactivity after a streamed response head or tunnel handshake |
-| `stream_timeout_ms`, `tunnel_timeout_ms` | unlimited | Absolute lifetime of a stream or tunnel, even while active |
-| `preserve_host` | false | Pass the original Host instead of the upstream authority |
-| `upstream_authority` | unset | Set a fixed upstream Host or :authority, e.g. `"backend:8080"`. Incompatible with `preserve_host = true`. The dial address and TLS verification name stay unchanged |
-| `forwarded` | `"none"` | Strip incoming identity fields. Generate `"forwarded"`, `"x_forwarded"` or `"both"` if selected. |
-| `trusted_proxies` | no trusted peers | Nonempty CIDR list, only with forwarding enabled. Keep and extend the selected fields from these peers only. |
-| `upstream_ca` | system roots | PEM trust file for TLS upstreams, relative to the TOML file. Restart after changes. |
-| `cache_bytes` | 0 | Shared cache budget for eligible public GET responses on this mount |
-
-For WebSocket, SSE and streamed uploads, use a normal proxy mount. A TLS upstream can use
-`https://` and an optional private CA. Leave `trusted_proxies` unset when clients connect directly.
-Both `full` and `integrated` support HTTP/2 and HTTP/3 together.
-For example, use your own certificate files with this configuration.
+This gateway serves HTTPS and HTTP/3 on one port. Files come from `public`, and everything under `/api` goes to two origins. It needs a `full` or PACEND build and your own certificate files.
 
 ```toml
-listen = "127.0.0.1:8443"
+listen = "0.0.0.0:8443"
+workers = 1
 http3 = true
 max_request_bytes = 10485760
 
@@ -94,114 +25,163 @@ max_request_bytes = 10485760
 certificate = "certs/chain.pem"
 key = "certs/key.pem"
 
-[[site]]
-hosts = ["app.example.com"]
-
-[[site.proxy]]
-prefix = "/"
-upstreams = ["https://127.0.0.1:9443"]
-upstream_ca = "certs/origin-ca.pem"
-forwarded = "x_forwarded"
-```
-
-For `[[site.files]]`, set `index` (default `"index.html"`, empty disables directory indexes),
-`max_file_bytes` (default 8388608), `cache_control` (default `"no-cache"`, empty omits the header)
-and `cache_bytes` (default 0). The local cache is independent of the outgoing Cache-Control field.
-Both cache types have a maximum lifetime of 60 seconds and a 1 MiB object limit. Cached files can
-remain visible after edits or removal. Cache budgets cover entries, not total process memory.
-
-## Metrics and access logs
-
-Both outputs are off by default. Place this optional table after the top-level
-settings and before the first site. For metrics only, keep just `listen`.
-For logs only, omit the table's `listen`.
-
-```toml
 [observability]
 listen = "127.0.0.1:9090"
 access_log = "access.jsonl"
-queue_capacity = 4096
-log_client_ip = false
+
+[[site]]
+hosts = ["app.example.com"]
+
+[[site.files]]
+prefix = "/"
+directory = "public"
+
+[[site.proxy]]
+prefix = "/api"
+strip_prefix = true
+upstreams = ["http://10.0.0.11:9001", "http://10.0.0.12:9001"]
+balance = "least_connections"
+forwarded = "x_forwarded"
 ```
 
-The admin listener runs on a separate context, accepts at most 32 TCP connections
-and requires a different port on `127.0.0.1` or `[::1]`. A bind failure stops startup.
-It has no authentication. Keep it local and out of public proxy routes.
+Four rules explain most mistakes.
 
-```sh
-curl http://127.0.0.1:9090/healthz
-curl http://127.0.0.1:9090/metrics
-```
+- **Order matters.** Settings such as `listen` and `workers` must come before the first `[table]`. In TOML, anything after `[tls]` belongs to `tls`.
+- **Paths start at the configuration file.** `public` above is a directory next to the TOML file, regardless of where you run the command.
+- **Unknown names are errors.** A misspelled setting fails `check` instead of being ignored.
+- **Every proxy or files table belongs to the `[[site]]` above it.** Start another `[[site]]` for another host name.
 
-`/healthz` returns `ok` while the admin listener is serving. It does not check origins.
-`/metrics` serves Prometheus text. Scrapes are independent of application traffic.
-The site label is the first normalized name in the configuration or `_default`.
-Upstream labels add the configured prefix and the one-based upstream index in that
-mount. Request paths, arbitrary Host values and client addresses never become labels.
+## How a request finds its route
 
-| Series | Meaning |
-|:--|:--|
-| `paced_tcp_connections_active`, `paced_tcp_connections_total`, `paced_tcp_connections_rejected_total` | Open and admitted application TCP connections and refusals due to capacity. Excludes QUIC and the admin listener. |
-| `paced_build_info{crypto="…"}` | Primary crypto provider of this executable, value 1 |
-| `paced_upstream_connections_open`, `paced_upstream_connections_idle`, `paced_upstream_connections_created_total` | HTTP/1 connections held, idle and successfully established across workers for each upstream. Open includes idle. An idle socket remains counted until checked out or discarded. |
-| `paced_quic_connections_active`, `paced_quic_connections_total`, `paced_quic_accept_errors_total` | Active and cumulative QUIC connections admitted to HTTP/3, and recoverable accept errors surfaced by the listener. Excludes pending handshakes and silently discarded packets. |
-| `paced_tls_handshake_failures_total` | Failed TCP TLS handshakes outside graceful shutdown |
-| `paced_protocol_errors_total{protocol="http1"}` | Labels are `http1`, `http2` or `http3`. HTTP/1 parser and size rejections, HTTP/2 and HTTP/3 protocol errors on streams and connections. Application response codes and normal peer disconnects are excluded. |
-| `paced_requests_total`, `paced_requests_active`, `paced_aborted_total` | Completed handlers by status class, active handlers and exceptional exits |
-| `paced_request_duration_seconds` | Cumulative histogram with buckets from 100 µs to 10 s and +Inf |
-| `paced_upstream_requests_total`, `paced_upstream_requests_active`, `paced_upstream_aborted_total`, `paced_upstream_request_duration_seconds` | The same handler measurements attributed to the selected upstream. No peer is attributed to a cache hit or refusal before selection. |
-| `paced_cache_hits_total`, `paced_upstream_reuses_total` | Proxy cache hits and HTTP/1 upstream connection reuse on the final attempt |
-| `paced_access_log_dropped_total`, `paced_access_log_write_failures_total` | Records lost before enqueue and records in batches with write or flush errors |
+1. The `Host` header selects a site. Exact names and patterns such as `*.example.com` both work. A host that no site lists gets a 404.
+2. Within the site, the longest matching `prefix` wins, whether it belongs to a proxy or a files route. Prefixes match whole path segments, so `/api` matches `/api/users` but not `/apiary`.
+3. A proxy route picks one of its `upstreams`. A files route looks for the path below its `directory`.
 
-Use `histogram_quantile(0.99, sum by (le, site) (rate(paced_request_duration_seconds_bucket[5m])))`
-for an estimate of the p99 per site. Counters are in-memory and reset on restart.
+Over HTTPS, a request for a host that the certificate does not cover can get a 421 before site selection.
 
-The access log appends one JSON object per handled request. Each entry includes
-Unix completion time in milliseconds, site, method (32 bytes), original path (2048 bytes),
-protocol, status, handler duration in microseconds, prefix, upstream index (0 when
-unassigned), connection reuse, cache hit and abort flags. The log omits headers,
-query, body and client IP by default. `log_client_ip = true` adds the socket peer,
-independent of forwarded headers. Paths can contain sensitive information. Keep logs
-outside served directories and restrict file permissions.
+## Listener
 
-Direct plain HTTP/1.1 proxy requests on POSIX are timed through downstream write completion or abort.
-Their records include `bytes_sent` (final response bytes accepted by TCP, including headers and partial
-writes, excluding 1xx), `body_bytes_sent` (payload without chunk framing or trailers) and `relayed`
-(whether bounded relay started). Accepted writes do not guarantee delivery. Other paths omit these
-fields and stop timing at site handler exit. An abort before a response head uses status 0. Parser failures, admission
-rejections and TLS failures before site dispatch do not generate access records.
-The log queue accepts 1–65536 pending records. At startup pacend reserves space for
-two batches so workers can fill one while the writer drains the other. The writer
-waits up to 10 ms to coalesce entries. It wakes early at half the queue capacity
-(rounded down, minimum 1, maximum 512). After an empty window it sleeps until the
-next entry or shutdown. On overflow new entries
-are dropped. On normal shutdown the writer drains and flushes without an fsync.
-`check` does not create files. `run` needs a writable file.
-Under systemd, enable the sample's `LogsDirectory` and set `access_log` to
-`/var/log/pacend/access.jsonl`. Restart to reopen a rotated file.
+These settings go at the top of the file.
 
-## Validation and shutdown
+| Setting | Default | Meaning |
+|---|---|---|
+| `listen` | required | One IP address and port, such as `127.0.0.1:8080` or `[::1]:8080`. A wildcard address may accept both IPv4 and IPv6. |
+| `workers` | 1 | Number of worker threads, 1 to 256. The v0.1.0-alpha.2 Windows archives accept [only 1](https://pacend.tab.homes/install/#versions-and-the-windows-worker-limit). |
+| `http3` | `false` | Also listen on the same UDP port and announce HTTP/3 to clients. Requires `[tls]`. |
+| `max_connections` | unlimited | Open TCP connections across all workers, up to 10000000. QUIC connections are not counted. |
+| `max_requests_per_connection` | 1000 | Requests served before a connection is closed, up to 10000000 |
+| `max_request_bytes` | see below | Largest request body, up to 2147483647 |
 
-`check` validates configuration, directories, certificates and compiled features without binding
-a port or contacting upstreams. Unknown fields, duplicate hosts and invalid settings fail with
-a nonzero exit code. `run` also detects bind errors. On POSIX with TLS enabled, SIGHUP reloads certificates only,
-retaining the previous set on failure. Restart after editing TOML. SIGTERM or Ctrl+C drains
-in-flight requests for up to 30 seconds by default.
+Without `max_request_bytes`, a buffered body may be up to 1 MiB and a streamed upload has no limit. Setting it applies one limit to both.
 
-On CentOS 7 with systemd 219, the Linux **PACEND integrated** archive includes `pacend-el7.service` for the Nginx configuration. Create a dedicated system user and group named `pacend`. Install the executable at `/usr/local/bin/pacend`, put the contents of `conf/` in `/etc/pacend/` and grant the account read access. Use a foreground configuration and an unprivileged port, as in the bundled example. Install the unit under `/etc/systemd/system/`, run `systemctl daemon-reload` and `systemctl start pacend-el7`, then check `curl -fsS http://127.0.0.1:8080/health`. The TOML units below require newer systemd features.
+The timeouts are whole milliseconds from 1 to 86400000, which is one day.
 
-The standalone unit `paced.service` uses `/usr/local/bin/paced` and `/etc/paced/pace.toml`. Use `paced` for its log directory and service commands.
+| Setting | Default | What it limits |
+|---|---|---|
+| `accept_timeout_ms` | 5000 | A new connection, from accept through the TLS handshake to the first request headers |
+| `request_timeout_ms` | 300000 | Receiving one complete request |
+| `send_timeout_ms` | 60000 | Waiting while a client accepts no response data |
+| `drain_timeout_ms` | 30000 | Finishing active requests after a stop signal |
 
-The integrated `pacend.service` unit expects `/usr/local/bin/pacend` and `/etc/pacend/pace.toml`.
-It checks the configuration before starting and runs as a dynamic user on an unprivileged port.
-Keep files outside home directories and grant that account read access. For private keys use a
-dedicated group via `SupplementaryGroups=` and restrict key access to that group. Keep
-`TimeoutStopSec` above the configured drain timeout. Only uncomment `ExecReload` for a TLS
-deployment. Then `systemctl reload pacend` sends SIGHUP. A build without TLS exits on this signal.
-Check the journal for the result of the certificate reload.
+## TLS
 
-Run `python3 tests/gateway/pacend.py /path/to/paced` for a minimal build. Append `--tls` for a
-TLS build and use Python linked with OpenSSL. The macOS system LibreSSL 2.8.3 client failed
-PACE's TLS 1.2 EMS and secure renegotiation checks in local testing.
-Add `--http2` to check HTTP/2 frame rejections. With aioquic 1.10.0 installed, `--http3 --aioquic` also checks active QUIC connections and HTTP/3 errors. Add `--http3` for a build with HTTP/3. Add `--curl /path/to/curl` to verify negotiated HTTP/2
-and, when selected, HTTP/3 with a curl build supporting those protocols.
+Put `[tls]` after the listener settings and before the first site. With this table the listener serves HTTPS, and without it cleartext HTTP. HTTP/2 is negotiated automatically.
+
+| Setting | Meaning |
+|---|---|
+| `certificate` | PEM file with the certificate followed by its intermediates |
+| `key` | PEM file with the unencrypted private key |
+
+A site can present its own certificate. Add a `[site.tls]` table with both settings under that `[[site]]`. The top-level `[tls]` table is still required and covers all other names.
+
+After renewing a certificate, [reload it without a restart](https://pacend.tab.homes/guides/operations/).
+
+## Sites
+
+| Setting | Meaning |
+|---|---|
+| `hosts` | Required list of host names, wildcard patterns or IP addresses, written without ports. A name may appear in only one site. |
+
+Each site needs at least one `[[site.files]]` or `[[site.proxy]]` route.
+
+## File routes
+
+| `[[site.files]]` | Default | Meaning |
+|---|---|---|
+| `prefix` | required | URL path to serve, such as `/` or `/assets` |
+| `directory` | required | Directory to read. It must exist when you run `check`. |
+| `index` | `"index.html"` | File served for a directory. An empty string turns this off. |
+| `max_file_bytes` | 8388608 | Larger files are refused. |
+| `cache_control` | `"no-cache"` | `Cache-Control` header sent to clients. An empty string omits it. |
+| `cache_bytes` | 0 | Memory for caching files inside the gateway. 0 disables it. |
+
+Files are read into memory in full, so this route suits web pages and assets rather than large downloads. Everything in the directory is public. Keep configuration, logs and keys elsewhere.
+
+## Proxy routes
+
+| `[[site.proxy]]` | Default | Meaning |
+|---|---|---|
+| `prefix` | required | URL path to forward |
+| `upstreams` | required | List of origin URLs, such as `http://127.0.0.1:9001` or `https://api.internal`. Host names, HTTPS and HTTP/2 need a `full` or PACEND build. |
+| `strip_prefix` | `false` | Remove `prefix` before forwarding. With `/api`, the origin receives `/users` for `/api/users`. |
+| `balance` | `"round_robin"` | `"least_connections"` sends each request to the least busy origin. |
+| `upstream_ca` | system roots | PEM file with the certificate authorities trusted for HTTPS origins. Restart after changing it. |
+
+WebSocket, server-sent events and streamed uploads work on ordinary proxy routes and need no extra setting.
+
+### Request headers sent to the origin
+
+By default the origin sees its own address as `Host` and receives no client identity. Headers such as `X-Forwarded-For` from the client are removed, because anyone can forge them.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `preserve_host` | `false` | Pass on the host name that the client requested. |
+| `upstream_authority` | not set | Always send this host name, such as `"backend:8080"`. It cannot be combined with `preserve_host = true`, and it does not change the address dialed or the name checked in the TLS certificate. |
+| `forwarded` | `"none"` | Tell the origin about the client with `"x_forwarded"`, `"forwarded"` or `"both"`. |
+| `trusted_proxies` | none | Networks, such as `["10.0.0.0/8"]`, whose existing forwarding headers are kept and extended. Requires `forwarded`. |
+
+Set `trusted_proxies` only if another proxy sits in front of the gateway. If clients connect directly, leave it out.
+
+### Connections and failures
+
+The connection limits apply to each worker and each origin separately. With 4 workers, 2 origins and the default of 64, the gateway can open up to 4 × 2 × 64 = 512 connections.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max_connections` | 64 | Concurrent connections, 1 to 1000000 |
+| `max_idle_connections` | 16 | Idle connections kept for reuse, from 0 to `max_connections`. The default is lower if `max_connections` is below 16. |
+| `max_tunnels` | 32 | Concurrent WebSocket and other upgraded connections, 0 to 1000000. 0 refuses upgrades. |
+| `max_response_bytes` | 8388608 | Largest response body. If a streamed response exceeds it, the client connection is cut. |
+| `fail_timeout_ms` | 1000 | How long an origin is skipped after a failure |
+
+### Timeouts
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `timeout_ms` | 30000 | A complete buffered exchange, or the wait for the headers of a streamed response |
+| `idle_timeout_ms` | 30000 | The age of an idle connection that may still be reused |
+| `stream_idle_timeout_ms` | 60000 | Silence during a streamed response |
+| `stream_timeout_ms` | unlimited | Total length of a streamed response, even while data flows |
+| `tunnel_idle_timeout_ms` | 300000 | Silence on an upgraded connection |
+| `tunnel_timeout_ms` | unlimited | Total length of an upgraded connection |
+
+### Streaming large responses
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `relay_threshold` | 0 | Forward responses of at least this many bytes while they arrive. 0 always buffers them. |
+| `cache_bytes` | 0 | Memory for caching public GET responses on this route. 0 disables it. |
+
+Buffering lets the gateway answer 502 if the origin fails halfway. Relaying saves memory and starts sending sooner, but the 200 status is already out when a failure occurs, so the client sees a cut connection. A value of `131072` is a good starting point for large downloads.
+
+Relaying applies to a GET without a body that gets a 200 response with a known length, when both sides use cleartext HTTP/1.1 and the route has no cache. It is available on Linux, macOS and FreeBSD. Other responses follow their usual path.
+
+## In-memory caches
+
+Files and proxy routes have separate caches with the same limits. An entry lives for at most 60 seconds and holds at most 1 MiB. An edited or deleted file can therefore stay visible for up to a minute. The budget covers the entries themselves, not the total memory of the process.
+
+`cache_bytes` controls caching inside the gateway, while `cache_control` tells browsers what they may keep. They are independent.
+
+## Changing a running gateway
+
+Edits to the TOML file take effect after a restart. Run `check` first, so that a mistake does not take the service down. Certificates can be [reloaded with a signal](https://pacend.tab.homes/guides/operations/). [Command-line options and exit codes](https://pacend.tab.homes/reference/cli/) are described separately.

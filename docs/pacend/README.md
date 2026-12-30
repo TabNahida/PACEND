@@ -1,31 +1,40 @@
 # PACEND · Nginx configuration and Lua
 
-[简体中文](README.zh.md) · [Documentation](../README.md) · [PACED for TOML](../paced/README.md)
+[简体中文](README.zh.md) · [Documentation](../README.md)
 
-PACEND reads Nginx configuration files directly. You can try it on a loopback port without changing a running Nginx service. Check [directive coverage](../reference/nginx.md) and [Lua support](../guides/lua.md) before migrating a site.
+PACEND is a web server that reads `nginx.conf` directly. It serves static files, proxies to other services, talks to FastCGI and runs LuaJIT handlers. You do not need Nginx installed, and PACEND never calls it.
 
-## Pick an installation
+It implements a subset of Nginx. A directive it does not know stops the startup check with a file name and line number, so an unsupported setting cannot be ignored silently. The few directives accepted without effect are [listed in the reference](../reference/nginx.md).
 
-**Using a download.** Choose the `pacend-…-integrated.tar.gz` [archive](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) for Linux, macOS or FreeBSD. Verify the matching `.sha256` file and extract. In the directory containing `pacend` and `conf/`, start with [lesson 1](../tutorial/01-first-site.md).
+## First steps
 
-**Building from source.** Install the [C++23 build tools](../reference/build.md), then run these commands from the repository root.
+1. [Install the `integrated` archive](../install.md), or [build it from source](../reference/build.md).
+2. [Serve a page and change a route](../tutorial/01-first-site.md) to learn the check, run and stop cycle.
+3. [Trace a reverse proxy](../tutorial/02-proxy.md) to see how a path changes on its way to the origin.
+
+Trying PACEND does not affect an Nginx service on the same machine. The samples use unprivileged ports on the loopback address.
+
+## Foreground or service mode
+
+The same program runs in two ways, and they accept slightly different configurations.
+
+| | Foreground | Service mode |
+|---|---|---|
+| Start with | `./pacend -c conf/nginx.conf` | `./nginx`, `./openresty` or `./pacend --nginx` |
+| Process | One process that stays in your terminal | A master with a replaceable child process, like Nginx |
+| After editing the configuration | Restart | `-s reload`. Requests in progress finish on the old process. |
+| `user`, `pid`, `error_log`, `log_format`, log files | Rejected | Supported |
+| Best for | Trying things out, containers, systemd | Replacing an existing Nginx service |
+
+A distribution's own `nginx.conf` almost always sets `user` and `pid`, so check it in service mode. The archive includes `nginx` and `openresty` as links to `pacend`. Write `./nginx` with the leading `./` so that your shell does not start a system-wide Nginx instead.
 
 ```sh
-xmake f -y -m release --gateway_profile=integrated --nginx_compat=y
-xmake build -y pacend
-xmake run pacend -t -c "$PWD/conf/nginx.conf"
-xmake run pacend -c "$PWD/conf/nginx.conf"
+./nginx -t -p "$PWD/conf" -c nginx.conf
 ```
 
-The last command stays in the foreground. Continue with the requests in [lesson 1](../tutorial/01-first-site.md). In later examples replace `./pacend` with `xmake run pacend` and pass absolute configuration paths to `-c`.
+## Where to go next
 
-## Which command should run my service?
-
-| Goal | Entry point | Follow-up |
-|---|---|---|
-| Test a configuration and run in a terminal | `./pacend -t -c conf/nginx.conf`, then `./pacend -c conf/nginx.conf` | [Change a route](../tutorial/01-first-site.md) · [Trace a proxy](../tutorial/02-proxy.md) |
-| Check an existing Nginx layout | `./nginx -t -p "$PWD/conf" -c nginx.conf` for the bundled example | [Prefixes, reload and rollback](../migration/nginx.md) |
-| Run the LuaJIT example | `./pacend -c conf/openresty.conf` | [Read requests and generate JSON](../guides/lua.md) |
-| Serve a TOML site with this binary | `./pacend check -c static.toml`, then `./pacend run -c static.toml` in the archive | [PACED lessons](../paced/README.md) |
-
-The archive includes `nginx` and `openresty` links to PACEND. Using `./nginx` explicitly keeps the test independent of a system-wide `nginx` on your PATH. See [CLI modes](../reference/cli.md) before sending service signals.
+- **Moving a site** · Check the [supported directives](../reference/nginx.md), then follow the [migration steps](../migration/nginx.md).
+- **Running Lua** · Start `./pacend -c conf/openresty.conf` and read the [Lua guide](../guides/lua.md).
+- **Going to production** · Set up [TLS and HTTP/3](../guides/tls.md) and learn how to [reload and rotate logs](../guides/operations.md).
+- **Using TOML instead** · PACEND also accepts `./pacend check` and `./pacend run` with the files described under [PACED](../paced/README.md).

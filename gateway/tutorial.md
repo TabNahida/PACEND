@@ -2,11 +2,13 @@
 
 [简体中文](tutorial.zh.md) · [TOML reference](README.md)
 
-Can the gateway be healthy while an API is down? You will serve one local file, proxy another and stop the origin to see which requests fail. Use three terminals in the same unpacked directory with Python 3.8+ and curl. Stop the sample on port 8080 first. This exercise works with both PACED profiles.
+A gateway can be healthy while the service behind it is down. In this lesson you serve one page yourself and proxy another, then stop the origin and see which requests fail.
+
+You need three terminals in the extracted archive directory, Python 3.8 or later, and curl. Both PACED profiles work. Stop anything still using port 8080, such as the previous lesson.
 
 ## 1. Start an origin in terminal A
 
-Use a new `demo` directory to keep the bundled files intact. Create two pages with different text. Serve only `demo/origin` with Python.
+Create two pages with different text, then serve one of them with Python. This Python server plays the part of your application.
 
 **Linux, macOS and FreeBSD**
 
@@ -26,11 +28,11 @@ Set-Content demo/origin/index.html upstream -Encoding ascii
 py -3 -m http.server 9001 --bind 127.0.0.1 --directory demo/origin
 ```
 
-Keep the origin running. Its console will show the request path that reaches port 9001.
+Leave it running. It prints every request it receives, which you will use in step 3.
 
-## 2. Start PACED in terminal B
+## 2. Start the gateway in terminal B
 
-Save the following as `demo/example.toml`. The file server reads `demo/public` because paths resolve beside the configuration. Both `/` and `/api` match an API request. The longer prefix wins and `strip_prefix` removes `/api` before forwarding.
+Save this as `demo/example.toml`.
 
 ```toml
 listen = "127.0.0.1:8080"
@@ -54,16 +56,21 @@ strip_prefix = true
 upstreams = ["http://127.0.0.1:9001"]
 ```
 
-Run these commands in the directory containing `demo`. Use `.\paced.exe` in PowerShell or `./pacend` for an integrated archive. In a source checkout you can use `xmake run pacend` and pass the absolute path to the configuration.
+- The site has two routes. A request for `/api/…` matches both prefixes, and the longer one wins.
+- `strip_prefix` removes `/api` before forwarding, because the origin knows nothing about that prefix.
+- `[observability]` opens a second port for health checks and metrics and writes an access log.
+- `public` and `access.jsonl` are relative to the TOML file, so both are in `demo`.
+
+Check and start it from the directory that contains `demo`. Use `.\paced.exe` on Windows, or `./pacend` with a PACEND archive.
 
 ```sh
 ./paced check -c demo/example.toml
 ./paced run -c demo/example.toml
 ```
 
-## 3. Inspect the three ports in terminal C
+## 3. Compare the ports in terminal C
 
-Use `curl.exe` in PowerShell. Keep `Host: localhost` on port 8080 because it is the only name listed in this example.
+In PowerShell, type `curl.exe` instead of `curl`.
 
 ```sh
 curl -fsS -H "Host: localhost" http://127.0.0.1:8080/
@@ -74,14 +81,16 @@ curl -fsS http://127.0.0.1:9090/metrics
 
 | Request | What to look for |
 |---|---|
-| `8080/` | `local`. No request appears in terminal A. |
-| `8080/api/index.html?q=1` | `upstream`. Terminal A shows `GET /index.html?q=1`. |
-| `9090/healthz` | `ok` from the gateway's loopback admin listener. |
-| `9090/metrics` | Lines beginning with `paced_requests_total`. Repeat a request and compare the counters. |
+| `8080/` | `local`. Nothing appears in terminal A, because the gateway read the file itself. |
+| `8080/api/index.html?q=1` | `upstream`. Terminal A shows `GET /index.html?q=1`, without `/api`. |
+| `9090/healthz` | `ok` |
+| `9090/metrics` | Lines starting with `paced_requests_total`. Repeat a request and the numbers grow. |
+
+The `Host` header is needed because this site lists only `localhost`, while the URL uses an IP address.
 
 ## 4. Stop only the origin
 
-Press Ctrl+C in terminal A. Leave B running and send these requests from C.
+Press Ctrl+C in terminal A. Leave the gateway running and send three requests from terminal C.
 
 ```sh
 curl -i -H "Host: localhost" http://127.0.0.1:8080/api/index.html
@@ -89,8 +98,12 @@ curl -i -H "Host: localhost" http://127.0.0.1:8080/
 curl -i http://127.0.0.1:9090/healthz
 ```
 
-Expect 502 for the API, 200 for the local page and 200 for gateway health. A health probe checks the gateway itself. Add a request through the proxy to monitor the origin too.
+The API request returns 502. The local page and the health check still return 200.
 
-Stop PACED with Ctrl+C in B. Open `demo/access.jsonl` after shutdown. Look for `/api/index.html` with status 200 and 502. The query string is omitted from the log even though the origin received it.
+This is why a health check alone is not enough. `/healthz` only tells you that the gateway is running. To notice a failed origin, also monitor a real request through the proxy.
 
-[Log fields and limits](README.md) · [Migrate an existing service](MIGRATION.md)
+## 5. Read the log
+
+Press Ctrl+C in terminal B and open `demo/access.jsonl`. Each line is one request. Find the two entries for `/api/index.html`, one with status 200 and one with 502. The first request contained `?q=1`, but the log leaves out query strings because they often hold private data.
+
+**Next** · [All settings](README.md) · [All metrics and log fields](observability.md) · [Run it as a service](deploy.md)

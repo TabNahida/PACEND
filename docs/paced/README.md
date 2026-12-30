@@ -1,36 +1,33 @@
 # PACED · Standalone TOML gateway
 
-[简体中文](README.zh.md) · [Documentation](../README.md) · [PACEND for Nginx](../pacend/README.md)
+[简体中文](README.zh.md) · [Documentation](../README.md)
 
-Use `paced` to serve a directory or forward requests using TOML. The two profiles use the same settings and differ in compiled features. Start with the smallest profile that covers both the client and the origin.
+PACED is a web server and reverse proxy configured by one TOML file. A site needs only a listening address, a host name and a route, as in this complete example that serves the `public` directory.
 
-## Choose a package
+```toml
+listen = "127.0.0.1:8080"
 
-| Requirement | Package | Check `--features` for |
-|---|---|---|
-| Plain HTTP/1.1 with local files or numeric upstream addresses | `paced-…-minimal` | `http1` and `"crypto":"none"` |
-| DNS names, HTTPS, HTTP/2 or HTTP/3 | `paced-…-full` | `dns`, `tls`, `http2` and `http3` |
+[[site]]
+hosts = ["localhost"]
 
-Download [the archive and checksum](https://github.com/TabNahida/PACEND/releases/tag/v0.1.0-alpha.2) for your platform. Verify and extract it. Start [lesson 1](../tutorial/03-gateway.md) in the directory containing `paced` or `paced.exe` and `static.toml`.
-
-**Windows x64.** Both ZIPs from v0.1.0-alpha.2 use PACE 1.4.1 and require `workers = 1`. Current source builds use PACE 1.5.0-alpha.1 and can distribute TCP connections across workers. Automatic HTTP/3 stays on the first worker on Windows. The examples use one worker on all platforms.
-
-## Build from source
-
-With the [build tools](../reference/build.md) installed, run the following in the repository root on Unix. Use `--gateway_profile=minimal` for the smaller build. The xmake target name stays `pacend` even though the executable is `paced`.
-
-```sh
-xmake f -y -m release --gateway_profile=full
-xmake build -y pacend
-xmake run pacend --features
-xmake run pacend check -c "$PWD/gateway/static.toml"
-xmake run pacend run -c "$PWD/gateway/static.toml"
+[[site.files]]
+prefix = "/"
+directory = "public"
 ```
 
-On Windows use the [MSVC build instructions](../reference/build.md) and run `.\build\windows\x64\release\paced.exe check -c gateway\static.toml` from the repository root. Replace `check` with `run` to start the service.
+From there you can add proxy routes with several origins, HTTPS, Prometheus metrics and JSON access logs. Misspelled settings are rejected when you check the file.
 
-## Follow the requests
+## First steps
 
-1. [Serve a file and match a host](../tutorial/03-gateway.md). Identify the enabled features and verify a deliberate 404.
-2. [Add a proxy and observe failures](../../gateway/tutorial.md). Read the request at the origin, then compare a 502 with the gateway health check.
-3. Look up [TOML settings and metrics](../../gateway/README.md) or [migrate from paced 1.4.1](../../gateway/MIGRATION.md).
+1. [Install `full` or `minimal`](../install.md). Take `full` if you need HTTPS, HTTP/2, HTTP/3 or origins addressed by name.
+2. [Serve a page and match a host](../tutorial/03-gateway.md) to see how a request selects a site.
+3. [Proxy requests and diagnose a 502](../../gateway/tutorial.md) to learn what the gateway reports when an origin goes down.
+
+To check which build you have, run `./paced --features`. A `full` build lists `tls`, `http2`, `http3` and `dns`. A `minimal` build lists only `http1`.
+
+## Where to go next
+
+- **Writing a configuration** · The [TOML reference](../../gateway/README.md) lists every setting with its default and range.
+- **Monitoring** · [Metrics and logs](../../gateway/observability.md) explains the Prometheus series and log fields.
+- **Running as a service** · Use the [systemd units](../../gateway/deploy.md), then see how to [reload certificates and stop cleanly](../guides/operations.md).
+- **Coming from PACE** · [Migrate from paced 1.4.1](../../gateway/MIGRATION.md). The TOML format is unchanged.

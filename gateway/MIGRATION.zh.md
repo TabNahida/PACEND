@@ -1,47 +1,75 @@
-<!-- source-hash: d390af7cd0cf -->
+<!-- source-hash: cfa802ff4bc0 -->
 
 # 从 paced 1.4.1 迁移
 
-[English](MIGRATION.md) · [网关手册](README.zh.md)
+[English](MIGRATION.md) · [TOML 配置参考](README.zh.md)
 
-保留 [PACE v1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced) 的 TOML 文件与资源目录。两种独立包都能读取 TOML。集成版还支持 `pacend -t -c nginx.conf` 和 `pacend -c nginx.conf`。
+这个网关原先放在 PACE 仓库里，[最后一个版本是 1.4.1](https://github.com/TabNahida/PACE/tree/bf7ff8c4e3d885476eb7c4645b813eb08d428f20/apps/paced)，现在改由本项目发布。原来的 TOML 文件不用修改，配置项的名称、默认值和单位都没有变，指标名称和日志字段也保持一致。
 
-若要保留 `paced` 命令，选择独立版 `full` 或 `minimal`。在新目录用 `./paced check -c FILE` 校验原配置，检查 `paced.service` 里的 `/etc/paced/pace.toml` 路径，停掉旧服务后再切换。下表和后续步骤适用于改用集成版 `pacend` 的部署。
+变化的是文件位置。你有两种选择。
 
-| 旧部署 | 新部署 |
-|---|---|
-| `paced check -c FILE` | `pacend check -c FILE` |
-| `paced run -c FILE` | `pacend run -c FILE` |
-| `paced --version` | `pacend --version` 显示应用版本和加密后端 |
-| `paced --features` | `pacend --features` → `version`, `pace_version`, `gateway_only`, `features`, `crypto` |
-| `/usr/local/bin/paced`, `paced.service` | `/usr/local/bin/pacend`, `pacend.service` |
-| `/etc/pace/pace.toml` | `/etc/pacend/pace.toml` |
-| `/var/log/paced/access.jsonl` | `/var/log/pacend/access.jsonl` (`LogsDirectory=pacend`) |
-
-退出码仍为成功 0、配置或运行错误 1、命令格式错误 2。Glaze 与 toml++ 的语法报错不同，脚本应判断退出码。Prometheus `paced_*` 和 JSONL 沿用原来的单位、标签、分桶、字段、去除查询串和按需记录客户端 IP 的规则。记得更新采集器中带服务名的路径。
-
-## 配置对应表
-
-名称、默认值、作用域和单位保持不变。未知键会导致校验失败。路径相对 TOML 文件解析。DNS、TLS、HTTP/2 和 HTTP/3 需使用 full 或集成版。迁移自定义 AWS-LC、OpenSSL 4、Botan 或 io_uring 构建时应单独核对依赖。
-
-| 作用域 | 保留的键 | 用途 |
+| | 继续使用 `paced` | 改用 `pacend` |
 |---|---|---|
-| root | listen, workers, max_connections, max_requests_per_connection, max_request_bytes, accept_timeout_ms, request_timeout_ms, send_timeout_ms, drain_timeout_ms, http3 | HTTP 监听与运行选项 |
-| [tls], [site.tls] | certificate, key | TLS 身份与 SNI |
-| [[site]] | hosts | 精确或通配站点，默认 404 |
-| [[site.files]] | prefix, directory, index, max_file_bytes, cache_bytes, cache_control | 静态文件 |
-| [[site.proxy]] | prefix, upstreams, balance, strip_prefix, preserve_host, upstream_authority, forwarded, trusted_proxies, upstream_ca | 反向代理 |
-| [[site.proxy]] | max_connections, max_idle_connections, max_tunnels, max_response_bytes, relay_threshold, cache_bytes | 连接池、隧道、转发、缓存 |
-| [[site.proxy]] | timeout_ms, idle_timeout_ms, fail_timeout_ms, stream_idle_timeout_ms, stream_timeout_ms, tunnel_idle_timeout_ms, tunnel_timeout_ms | 超时，单位毫秒 |
-| [observability] | listen, access_log, queue_capacity, log_client_ip | 网关观察器、回环管理接口、异步 JSONL |
+| 适合 | 只需要 TOML 网关 | 还想使用 Nginx 配置或 Lua |
+| 安装包 | `full` 或 `minimal` | `integrated` |
+| 程序 | `/usr/local/bin/paced` | `/usr/local/bin/pacend` |
+| 服务 | `paced.service` | `pacend.service` |
+| 配置 | `/etc/paced/pace.toml` | `/etc/pacend/pace.toml` |
+| 日志目录 | `/var/log/paced` | `/var/log/pacend` |
 
-## 切换与回滚
+1.4.1 读取的是 `/etc/pace/pace.toml`，所以无论选哪种，配置都要换位置。改用 `pacend` 时，日志采集程序中的旧路径也要一起更新。指标仍然使用 `paced_` 前缀。
 
-1. 核对归档校验和与 `manifest.json` 的运行库要求。查看 `./pacend --features`，在回环地址分别测试 [static.toml](static.toml) 和 [pace.toml](pace.toml)。
-2. 保留旧服务。把资源树复制到 `/etc/pacend`，保持文件、证书和 CA 的相对路径及权限。检查绝对路径和密钥所属组。执行 `./pacend check -c /etc/pacend/pace.toml`。校验不绑定端口、打开日志或连接源站。
-3. 安装程序和`pacend.service` 服务单元。核对 DynamicUser、LogsDirectory 和 TimeoutStopSec。依次执行 `systemctl daemon-reload`、`systemctl stop paced` 和 `systemctl start pacend`。检查响应、日志和指标后再更改开机启动项。
-4. 修改 TOML 后重启。仅在重载 TLS 证书时使用 SIGHUP。SIGINT 和 SIGTERM 会排空请求。回滚时先停 pacend，再用原文件启动 paced。
+如果你现在的构建使用了 AWS-LC、OpenSSL 4、Botan 或 io_uring，切换前请单独确认这些需求。带 TLS 的安装包使用 OpenSSL 构建，`--features` 会显示每个构建支持的功能。
 
-## 验收测试
+## 切换步骤
 
-源码中的 `tests/gateway/pacend.py` 覆盖配置、示例、协议、回滚、反代、指标、日志和停机。在临时 systemd 虚拟机中用 `tests/gateway/pacend_systemd.py` 测服务。用 `scripts/check_gateway_standalone.sh` 测已安装的 PACE，`scripts/check_gateway_bundle.sh` 测归档，`benchmarks/run_gateway_matrix.sh` 做配对对照。
+以下命令以继续使用 `paced` 为例。改用 `pacend` 时，按上表替换名称。
+
+**1. 先和旧版本并排测试。** 解压[新安装包](https://pacend.tab.homes/zh/install/)，校验现有配置。这一步不占用端口，也不影响正在运行的服务。
+
+```sh
+./paced --features
+./paced check -c /etc/pace/pace.toml
+```
+
+**2. 复制配置。** 相对路径从 TOML 文件算起，所以站点目录、证书和 CA 文件要一起复制，并保留权限。
+
+```sh
+sudo cp -Rp /etc/pace /etc/paced
+./paced check -c /etc/paced/pace.toml
+```
+
+**3. 备份即将被替换的文件。**
+
+```sh
+sudo cp -p /usr/local/bin/paced /usr/local/bin/paced-1.4.1
+sudo cp -p /etc/systemd/system/paced.service /etc/paced/paced-1.4.1.service
+```
+
+**4. 安装并重启。** 如果你改过服务文件，例如为私钥添加了用户组，记得把改动带过来。各项设置见[服务说明](deploy.zh.md)。
+
+```sh
+sudo systemctl stop paced
+sudo install -m 755 paced /usr/local/bin/paced
+sudo cp paced.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start paced
+```
+
+**5. 验证。** 请求一个页面和一条代理路由，再查看指标、访问日志和 `journalctl -u paced`。
+
+## 回滚
+
+恢复两个备份文件并重启。`/etc/pace` 中的旧配置一直没有动过。
+
+```sh
+sudo systemctl stop paced
+sudo install -m 755 /usr/local/bin/paced-1.4.1 /usr/local/bin/paced
+sudo cp /etc/paced/paced-1.4.1.service /etc/systemd/system/paced.service
+sudo systemctl daemon-reload
+sudo systemctl start paced
+```
+
+## 如果你写了脚本
+
+退出码没有变化：0 表示成功，1 表示配置或运行出错，2 表示命令用法错误。语法错误的提示文字有变化，脚本应当判断退出码，不要匹配文字。`--features` 输出 JSON，包含 `version`、`pace_version`、`gateway_only`、`crypto` 和 `features`。

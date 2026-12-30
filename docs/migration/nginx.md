@@ -1,14 +1,65 @@
-# Migrate an Nginx service
+# Migrate from Nginx
 
-[简体中文](nginx.zh.md) · [Documentation](../README.md)
+[简体中文](nginx.zh.md) · [PACEND](../pacend/README.md)
 
-Keep the current executable and service definition available for rollback. PACEND handles supported directives directly and has no fallback to an installed Nginx. Compare the [compatibility reference](../reference/nginx.md) against every include first.
+PACEND can take over an existing Nginx configuration if it only uses [supported directives](../reference/nginx.md). This guide checks that first, then rehearses the change on a copy, and only then switches the service. Until the last step your Nginx keeps running untouched, and you can go back at any time.
 
-## Match the installation layout
+You need an [`integrated` archive](../install.md).
 
-Inspect the original service command, environment and `nginx -V`. Default PACEND compatibility paths are shown below. Absolute paths override the prefix.
+## 1. Check the configuration
 
-| xmake | Default |
+Point the `nginx` command from the archive at your real configuration. The leading `./` matters, because plain `nginx` starts the installed one.
+
+```sh
+sudo ./nginx -t -p /etc/nginx -c /etc/nginx/nginx.conf
+```
+
+This only reads files. It stops at the first unsupported directive and names the file and line. Look it up under [not supported](../reference/nginx.md) to see whether you can remove the line. Read the warnings as well, since they mark settings that behave differently.
+
+If your site depends on something without a replacement, keep Nginx for it.
+
+## 2. Rehearse on a copy
+
+**Step 1** · Copy the whole configuration directory. In the copy, change the `listen` ports to free ones above 1024, set `pid` and the log files to new paths, and correct any `include` with an absolute path. Create the directories for the PID file and the logs, because the check does not notice when they are missing.
+
+**Step 2** · Start the copy with the same account that will run the service later.
+
+```sh
+./nginx -t -p /srv/pacend-test -c nginx.conf
+./nginx -p /srv/pacend-test -c nginx.conf
+```
+
+**Step 3** · Compare the answers of both servers for the parts that matter to you.
+
+- The default site, each named site and an unknown host name
+- Redirects, error pages and POST requests
+- `Host` and `X-Forwarded-For` as your application receives them, because [PACEND discards incoming chains](../reference/proxy.md)
+- A stopped origin
+- HTTPS with each certificate
+
+**Step 4** · Try a [reload and a log rotation](../guides/operations.md), including a reload with a deliberate mistake. Then stop the copy with `-s quit`.
+
+## 3. Switch
+
+The master process, the PID file and the signals work like those of Nginx, so your existing service definition usually needs only a different program path. Install PACEND under its own name and keep Nginx in place.
+
+```sh
+sudo install -m 755 pacend /usr/local/bin/pacend
+```
+
+In the service definition, replace the Nginx program with `/usr/local/bin/pacend --nginx` and state the paths explicitly with `-p` and `-c`. `nginx -V` prints both for your current installation. Then stop Nginx and start the changed service. Both cannot use the same ports at once, so expect a short interruption.
+
+Finally check that PACEND is answering. `/usr/local/bin/pacend --nginx -V` shows the version, and the error log should be free of new messages.
+
+## 4. Roll back
+
+Stop PACEND, restore the old service definition and start Nginx. Run the same requests as before to confirm that everything is back. Keep the old program and definition until PACEND has run for a while.
+
+## Match the paths of a distribution
+
+Without `-p` and `-c`, PACEND uses built-in paths under `/usr/local/nginx`. To make it a drop-in replacement for a distribution package, [build it from source](../reference/build.md) with that package's paths, which `nginx -V` prints.
+
+| Option | Default |
 |---|---|
 | `--nginx_prefix` | `/usr/local/nginx` |
 | `--nginx_conf` | `conf/nginx.conf` |
@@ -16,7 +67,7 @@ Inspect the original service command, environment and `nginx -V`. Default PACEND
 | `--nginx_error_log` | `logs/error.log` |
 | `--nginx_access_log` | `logs/access.log` |
 
-For a distribution layout under `/etc/nginx`, adapt these paths to the host. Use the new binary by absolute path while testing.
+This example matches the usual layout under `/etc/nginx`.
 
 ```sh
 xmake f -c -m release -y --nginx_compat=y \
@@ -25,21 +76,8 @@ xmake f -c -m release -y --nginx_compat=y \
   --nginx_access_log=/var/log/nginx/access.log
 xmake build -y pacend
 xmake run pacend --nginx -V
-xmake run pacend --nginx -t
 ```
 
-## Rehearse on loopback
+## What has been tested
 
-1. Copy the configuration tree to a staging prefix. Use separate logs and PID files, change listeners to unused loopback ports and check absolute includes. Create writable log directories.
-2. Run `pacend --nginx -t -p PREFIX -c conf/nginx.conf` as the intended service account. Review all warnings. Then start with the same arguments minus `-t`.
-3. Check the default host, named hosts, redirects, POST bodies, TLS, cache bypass and failed upstreams. Test a valid reload, an invalid reload and log rotation. [Operations](../guides/operations.md) lists the expected behavior.
-
-## Switch and roll back
-
-Stop the old service before reusing its sockets or PID path. Install the tested executable at a stable path and point the existing `nginx` command at it, or set the service command to `pacend --nginx`. Start through the service manager. Check `-V`, served responses and the error log. Repointing a link does not replace a running process.
-
-If checks fail, drain PACEND, restore the previous executable or service command and configuration, and start the old service. Repeat the same probes.
-
-## Previously exercised layouts
-
-The Debian 13 package configuration for Nginx 1.26.3 and its default site ran unchanged on isolated IPv4 and IPv6 port 80, including a reload as `www-data`. The Nginx 1.28.0 source example passed validation and served its index and error pages on temporary loopback ports. Custom modules and local policies need their own rehearsal.
+The Debian 13 package configuration for Nginx 1.26.3 ran unchanged with its default site on port 80, over IPv4 and IPv6, including a reload as `www-data`. The example configuration from the Nginx 1.28.0 source passed the check and served its pages. Configurations with additional modules need their own test.

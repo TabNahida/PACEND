@@ -1,8 +1,24 @@
-# Verify TLS, HTTP/2 and HTTP/3
+# TLS, HTTP/2 and HTTP/3
 
-[简体中文](tls.zh.md) · [Documentation](../README.md)
+[简体中文](tls.zh.md) · [PACEND](../pacend/README.md)
 
-Use a build with TLS and QUIC. For a loopback test, copy `localhost.pem`, `localhost-key.pem` and `ca.pem` from [test fixtures](../../tests/certs/README.md) beside `tls.conf`. These keys are public. Never deploy them.
+This guide sets up HTTPS on your own machine with a temporary certificate, then checks that HTTP/2 and HTTP/3 work. The configuration is for PACEND. With PACED, add a [`[tls]` table](../../gateway/README.md) to the TOML file and use the same curl commands.
+
+## 1. Create a test certificate
+
+Run this next to `pacend`. It needs OpenSSL 1.1.1 or later, or the version included in macOS.
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost \
+  -keyout localhost-key.pem -out localhost.pem
+```
+
+The result is a private key and a certificate for `localhost` that is valid for 30 days. For a public site, use a certificate from a certificate authority and put the intermediate certificates after your own in the same file.
+
+## 2. Start the server
+
+Save this as `tls.conf` in the same directory.
 
 ```nginx
 events {}
@@ -21,21 +37,40 @@ http {
 }
 ```
 
-Check with `pacend -t -c tls.conf` and start with `pacend -c tls.conf`. Run these commands from the configuration directory. Check `curl -V` for HTTP2 and HTTP3 first.
+The two `listen` lines use the same port number but different transports. `ssl` accepts HTTP/1.1 and HTTP/2 over TCP, and `quic` accepts HTTP/3 over UDP.
 
 ```sh
-curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert ca.pem \
+./pacend -t -c tls.conf && ./pacend -c tls.conf
+```
+
+## 3. Test each version
+
+Run these from the same directory in a second terminal.
+
+```sh
+curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert localhost.pem \
   --http2 -sS -w 'HTTP/%{http_version}\n' https://localhost:8443/
-curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert ca.pem \
+curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert localhost.pem \
   --http3-only -sS -w 'HTTP/%{http_version}\n' https://localhost:8443/
 ```
 
-Check for `tls` and versions `2` and `3`. HTTP/2 can negotiate down to 1.1. HTTP/3 needs UDP on the same port and TLS 1.3. Test TCP and UDP independently. Use `-v` to inspect ALPN and the automatic Alt-Svc advertisement on HTTPS responses. Only one HTTP/3 port is supported.
+Each prints `tls`, followed by `HTTP/2` or `HTTP/3`. `--cacert` tells curl to trust your certificate, and `--resolve` connects to the right address while keeping the host name that the certificate contains.
 
-The TLS configuration supports certificate inheritance, `ssl_session_tickets`, `ssl_session_timeout`, `ssl_session_cache off/none`, `http2_max_concurrent_streams` and `http3_max_concurrent_streams`.
+If curl does not know `--http3-only`, it was built without HTTP/3, as is the case for the one included in macOS. Look for `HTTP3` in the output of `curl -V`. You can still see that the server offers HTTP/3 by adding `-i` to the first command. The `alt-svc` header names the port.
 
-## Check both identities
+## Before you go public
 
-- For clients, keep the DNS name in the URL so SNI and hostname verification agree. Multiple TLS listeners must share the default certificate. PACE enables HTTP/2 automatically.
-- For an HTTPS origin, use `proxy_ssl_server_name on` and `proxy_ssl_verify on`, then check the host in `proxy_pass` and the trust roots in `proxy_ssl_trusted_certificate`. Overriding the Host header does not change certificate validation. Disabling verification is rejected.
-- For certificate rotation, follow the [reload procedure](operations.md) for the active entry point. Test new connections after rotating the files.
+- **Open both TCP and UDP** on the port in your firewall. If UDP is blocked, clients quietly stay on HTTP/2.
+- **Only one HTTP/3 port** is possible per configuration. It must also have an `ssl` listener for the same sites, and TLS 1.3 must be enabled.
+- **Several HTTPS ports share one default certificate.** Individual servers can have their own, chosen by the host name in the TLS handshake.
+- **Set the key's permissions** so that only the service account can read it.
+
+The [directive table](../reference/nginx.md) lists the settings for session tickets and concurrent streams.
+
+## Renew a certificate
+
+Replace both files, then [reload](operations.md). Connections that are already open keep the old certificate, so test with a new one.
+
+## HTTPS origins
+
+When PACEND connects to an `https://` origin, it always verifies the certificate against the host in `proxy_pass`. If the origin uses a private certificate authority, name it in `proxy_ssl_trusted_certificate`. A different `Host` header does not change which name is checked, and verification cannot be turned off.

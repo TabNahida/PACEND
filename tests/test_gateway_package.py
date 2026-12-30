@@ -70,7 +70,7 @@ class GatewayPackage(unittest.TestCase):
                 self.assertNotIn("pacend-el7.service", manifest["sha256"])
                 self.assertNotIn("pacend", manifest["sha256"])
                 self.assertNotIn("conf/nginx.conf", manifest["sha256"])
-                for page in ("README", "tutorial", "MIGRATION"):
+                for page in ("README", "observability", "deploy", "tutorial", "MIGRATION"):
                     for suffix in (".md", ".zh.md"):
                         self.assertIn(page + suffix, manifest["sha256"])
                 self.assertIn("public/index.html", manifest["sha256"])

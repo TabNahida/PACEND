@@ -1,47 +1,112 @@
-# Proxy routing, buffering and cache
+# Proxy and cache
 
-[简体中文](proxy.zh.md) · [Documentation](../README.md)
+[简体中文](proxy.zh.md) · [PACEND](../pacend/README.md) · [All directives](nginx.md)
 
-## Select an upstream
+This page explains how PACEND proxies requests when it runs an Nginx configuration. If you have not used it before, the [proxy lesson](../tutorial/02-proxy.md) is a better start. For TOML, see the [PACED reference](../../gateway/README.md).
 
-Use a literal URL, a named `upstream` or the supported `http://backend$request_uri` form. A URI suffix replaces the matched location prefix. Compare the [two-port example](../tutorial/02-proxy.md). `proxy_http_version` accepts `1.1` or `2`. Cleartext HTTP/2 requires an origin that accepts prior knowledge (h2c).
+## A typical configuration
 
 ```nginx
-upstream backend {
-    least_conn;
-    server 127.0.0.1:9001 max_conns=64 max_fails=1 fail_timeout=5s;
-    server 127.0.0.1:9002 max_conns=64 max_fails=1 fail_timeout=5s;
-    keepalive 16;
-    keepalive_timeout 30s;
+events {}
+http {
+    upstream backend {
+        least_conn;
+        server 127.0.0.1:9001 max_conns=64;
+        server 127.0.0.1:9002 max_conns=64;
+        keepalive 16;
+    }
+    server {
+        listen 127.0.0.1:8080;
+        location /api/ {
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_pass http://backend;
+        }
+    }
 }
 ```
 
-Put the block inside `http`. Round robin is the default. `least_conn` selects by current load. Active peers must use equal weights and matching limits. `down` excludes a peer. Only `max_fails=0/1` is supported. Capacity, idle pools and cooldown are per worker per peer. With three workers and the two peers above, the total configured connection ceiling is 3 × 2 × 64 = 384. `keepalive` limits the idle subset.
+WebSocket works with this configuration as it stands. The usual `Upgrade` and `Connection` lines are accepted but not needed. Upgrades require the default unbuffered path, so a location with `proxy_buffering on` answers them with 501.
 
-An omitted or zero `max_conns` uses a protective limit of at least 1024. With failure tracking active, transport or protocol failures cool a peer. HTTP/1.1 timeouts need three consecutive occurrences. If all peers cool down, another attempt is possible.
+## Which path the origin receives
 
-## Headers and identity
-
-A literal `proxy_set_header Host api.example:8443` sets the upstream Host or HTTP/2 `:authority` including case and port. The dial address and certificate name follow `proxy_pass`. Cache partitioning and X-Forwarded-Host use the client Host. PACEND rebuilds the X-Forwarded group from the direct peer, discarding incoming chains. Check multi-hop deployments carefully.
-
-`proxy_hide_header` filters responses. Use `proxy_intercept_errors` with `error_page` to handle configured upstream errors locally. `proxy_read_timeout` bounds upstream reads. For HTTPS origins see [TLS verification](../guides/tls.md).
-
-## When a response starts
-
-| Case | Behavior |
+| `proxy_pass` in `location /api/` | Request `/api/items?id=7` arrives as |
 |---|---|
-| Explicit or inherited `proxy_buffering off` | Eligible plain HTTP/1.1 GET responses use bounded relay. |
-| Omitted setting | These fixed-size responses keep buffering. A truncated origin can still produce 502 before commitment. |
-| `proxy_buffering on`, `proxy_request_buffering on`, caching, gzip, `proxy_intercept_errors`, access rules or `try_files` | Buffered handling. The Nginx proxy response limit remains 8 MiB. |
+| `http://backend` | `/api/items?id=7` |
+| `http://backend/v1/` | `/v1/items?id=7` |
+| `http://backend$request_uri` | `/api/items?id=7`, even after a rewrite |
 
-The direct path needs cleartext HTTP/1.1 on both sides, a GET without a body, status 200 and Content-Length of at least 128 KiB. PACE 1.5.0-alpha.1 uses a default `relay_window` of 64 KiB and writes before reading again. A timeout or truncation after a 200 closes the connection. Check actual body length as well as status.
+A path after the host replaces the part matched by `location`. This needs a plain prefix or exact location, not a regular expression, and cannot follow `try_files`.
 
-With no URI on `proxy_pass` and no request rewrite, simple literal `add_header` and combined access logs can stay on this path. Dynamic headers, `always`, changing Content-Type or Date, `proxy_hide_header`, `expires` and logs reading `$sent_http_*` can require full buffering. Adding a field named by the upstream Connection header can fail with 500 before commitment.
+`proxy_http_version` accepts `1.1` and `2`. With `2` and a plain `http://` address, the origin must accept HTTP/2 without TLS (h2c with prior knowledge).
 
-## In-memory caching
+## Load balancing and failures
 
-`proxy_cache_path` declares a zone. The path, `levels` and `use_temp_path` are compatibility settings. No directory is created. Each location using `proxy_cache NAME` has a separate cache shared across workers. Budget each location using the smaller of `keys_zone` and `max_size`. Restarting empties it. `proxy_cache off` disables it.
+Requests rotate between servers by default. With `least_conn` they go to the least busy one. All active servers in a group must share the same `max_conns`, `max_fails` and `fail_timeout`, and `weight` can only be 1. Mark a server with `down` to exclude it.
 
-- Default limits are 1024 entries and 1 MiB per object. Lifetime is capped by `proxy_cache_valid [200] TIME` (default 60 s), `inactive` and origin freshness.
-- Only GET 200 marked public or with s-maxage is eligible. HEAD bypasses even with `proxy_cache_methods GET HEAD`. Cookie, Authorization or Range bypasses cache. Set-Cookie, Vary or private prevents storage.
-- Disk persistence, `proxy_cache_key`, sharing across locations and stale response policies are unavailable.
+**Connection limits count per worker and per server.** With 3 workers, 2 servers and `max_conns=64`, up to 3 × 2 × 64 = 384 connections can be open. `keepalive` sets how many of them may stay idle for reuse. Without `max_conns`, a protective limit of at least 1024 applies.
+
+**A failing server is skipped** for `fail_timeout`, 10 seconds by default. One connection or protocol error is enough, while timeouts over HTTP/1.1 must happen three times in a row. If every server is being skipped, requests may still be tried. `max_fails=0` turns this off, and values above 1 are not supported.
+
+A failed request is not repeated on another server, because `proxy_next_upstream` is not available.
+
+## Headers sent to the origin
+
+By default `Host` is the address from `proxy_pass`. Set it to `$host` or `$http_host` to pass on the client's host name, or to a fixed value such as `api.example:8443`. This does not change which server is contacted or which name the TLS certificate must match.
+
+PACEND creates the `X-Forwarded-*` headers together, and only when you ask for them. Setting `X-Forwarded-For` to `$proxy_add_x_forwarded_for` or `$remote_addr`, or `X-Forwarded-Proto` to `$scheme`, turns on `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` at once. Setting `X-Forwarded-Host` yourself is an error.
+
+**Unlike Nginx, an incoming `X-Forwarded-For` chain is discarded.** The origin sees only the direct peer of PACEND. With another proxy in front, that is the proxy's address rather than the visitor's.
+
+## HTTPS origins
+
+Certificates of `https://` origins are always verified against the host name in `proxy_pass`. For a private certificate authority, set `proxy_ssl_trusted_certificate`. Verification cannot be turned off.
+
+## Buffering
+
+Buffering decides when the client starts to receive a response.
+
+| | Buffered | Forwarded while it arrives |
+|---|---|---|
+| Origin fails halfway | The client gets a 502. | The client has already received a 200 and sees the connection close. |
+| Memory | Holds the whole response, 8 MiB at most | A small window of 64 KiB by default |
+| Good for | Small responses, caching, gzip | Downloads, WebSocket, server-sent events |
+
+Which one applies depends on the location.
+
+- Any of these selects full buffering: `proxy_buffering on`, `proxy_request_buffering on`, caching, `gzip on`, `proxy_intercept_errors on`, `allow` or `deny`, `rewrite` or `if`, `internal`, `try_files`.
+- Otherwise responses are streamed. There is one exception. Without a `proxy_buffering` line, a GET response with a known length over cleartext HTTP/1.1 is still buffered, so that a truncated response can become a 502.
+- `proxy_buffering off` removes that exception for responses of 128 KiB or more. This is the fastest path for large files.
+
+Some settings that change a response also prevent the fastest path: `add_header` with variables or `always`, `proxy_hide_header`, `expires`, and a `log_format` that reads `$sent_http_*`. A plain `add_header` and the default log format are fine.
+
+When testing downloads, compare the number of bytes received as well as the status.
+
+## Caching
+
+Declare a zone in `http`, then use it in a location.
+
+```nginx
+events {}
+http {
+    proxy_cache_path /var/cache/pacend keys_zone=pages:32m inactive=10m;
+    server {
+        listen 127.0.0.1:8080;
+        location / {
+            proxy_cache pages;
+            proxy_cache_valid 200 30s;
+            proxy_pass http://127.0.0.1:9001;
+        }
+    }
+}
+```
+
+**The cache lives in memory only.** The path is required by the syntax, but no directory is created and a restart empties the cache. Every location gets its own cache with its own budget, even when several name the same zone. The budget is the smaller of `keys_zone` and `max_size`, so 5 locations with a 32m zone can use 160 MiB.
+
+Only GET requests with a 200 response are stored, and only if the origin marks them `public` or sends `s-maxage`. The following are never stored or served from the cache.
+
+- Requests with `Cookie`, `Authorization` or `Range`, and HEAD requests
+- Responses with `Set-Cookie`, `Vary` or `private`
+
+An entry stays until the shortest of three times has passed: `proxy_cache_valid` (60 seconds by default), `inactive`, and the lifetime sent by the origin. Each cache holds at most 1024 entries of up to 1 MiB each. Custom keys, bypass rules and serving stale content are not available.

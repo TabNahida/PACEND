@@ -39,6 +39,9 @@ def check_pairs(stamp):
             target = (path.parent / href.path).resolve()
             if not target.is_relative_to(ROOT) or not target.exists():
                 errors.append(f"{rel} broken link {href.path}")
+            elif rel.parts[0] == "gateway" and not target.is_relative_to(ROOT / "gateway"):
+                # These pages also ship in the archives, without the rest of the repository.
+                errors.append(f"{rel} link leaves the archive {href.path}")
             elif target in paths and target != other and target.name.endswith(".zh.md") != zh:
                 errors.append(f"{rel} language mismatch {href.path}")
         if not zh:
@@ -78,7 +81,7 @@ def check_examples(binary, pages):
                         body = ("events {}\nhttp {\n" + body +
                                 "server { listen 127.0.0.1:8080; location / { proxy_pass http://backend; } } }\n")
                     args = ["-t"]
-                elif kind == "toml" and page.parent == Path("docs/tutorial"):
+                elif kind == "toml" and page.parts[0] == "docs":
                     args = ["check"]
                 else:
                     continue

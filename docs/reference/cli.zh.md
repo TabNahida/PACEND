@@ -1,51 +1,89 @@
-<!-- source-hash: f0161ee95273 -->
+<!-- source-hash: b0e248144e9e -->
 
-# 命令行与路径解析
+# 命令行
 
-[English](cli.md) · [文档目录](../README.zh.md)
+[English](cli.md) · [文档首页](../README.zh.md)
 
-先根据可执行文件名判断是否进入兼容模式，再由子命令选择 TOML 或集成版前台服务。文件扩展名不会改变解析器。
+这一页列出两个程序的命令和选项。程序根据自己的文件名和第一个参数决定做什么，和配置文件的扩展名无关。
+
+| 命令 | 读取 | 运行方式 |
+|---|---|---|
+| `pacend -c FILE` | Nginx 配置 | 前台进程 |
+| `nginx`、`openresty`、`pacend --nginx` | Nginx 配置 | 带主进程的服务 |
+| `pacend run -c FILE`、`paced run -c FILE` | TOML | 前台进程 |
 
 ## 前台运行 Nginx 配置
 
 ```sh
-pacend -t -c conf/nginx.conf
-pacend -p "$PWD/conf" -c nginx.conf
+./pacend -t -c conf/nginx.conf
+./pacend -c conf/nginx.conf
 ```
 
-`pacend` 默认读取当前目录的 `conf/nginx.conf`。指定 `-p` 时，相对的主配置路径和资源路径基于该前缀。省略时，资源路径基于主配置目录。相对的 include 始终基于主配置目录。
-
-| 选项 | 用途 |
+| 选项 | 说明 |
 |---|---|
-| `-t`、`--check-config` | 解析、校验，不绑定端口。加 `-q` 抑制提示信息。 |
-| `-c FILE`、`--config FILE` | 选择主配置。 |
-| `-v`、`-V` | 显示程序版本、PACE 版本和 LuaJIT 启用情况。 |
+| `-c FILE`、`--config FILE` | 配置文件，默认是 `conf/nginx.conf` |
+| `-p PREFIX` | 查找配置文件和资源的起始目录 |
+| `-t`、`--check-config` | 只校验配置，不占用端口 |
+| `-q` | 校验时只输出错误 |
+| `-v`、`-V` | 输出 PACEND 和 PACE 的版本，以及是否包含 LuaJIT |
 
-## Nginx 服务命令
+## 作为服务运行 Nginx 配置
 
-以 `--nginx_compat=y` 构建，使用 `nginx`、`openresty` 这个程序名或执行 `pacend --nginx`。`openresty` 这个名称只选择兼容入口，脚本能力取决于是否编入 Lua。
-
-| 选项 | 用途 |
-|---|---|
-| `-V` | 查看编译时前缀、PID 等路径。 |
-| `-p PREFIX -c FILE` | 在前缀下查找主配置。 |
-| `-t`、`-T`、`-q` | 检查、检查并输出配置原文、抑制成功提示。原文可能包含凭据。 |
-| `-g 'DIRECTIVES'`、`-e FILE` | 补充全局指令或指定错误日志。 |
-| `-s reload\|reopen\|quit\|stop` | 控制持有该 PID 文件的主进程。 |
-
-[部署路径与回滚](../migration/nginx.zh.md) · [信号语义](../guides/operations.zh.md)
-
-## TOML 命令
-
-以下命令从 PACED 解压目录执行。Windows 使用 `.\paced.exe`，PACEND 集成包使用 `./pacend`。在源码仓库中，示例配置位于 `gateway/`。
+安装包中的 `nginx` 和 `openresty` 都是指向 `pacend` 的链接，三种写法的选项相同。从源码构建时，需要开启 [`--nginx_compat=y`](build.zh.md)。
 
 ```sh
-./paced --version
-./paced --features
+mkdir -p conf/logs
+./nginx -t -p "$PWD/conf" -c nginx.conf
+./nginx -p "$PWD/conf" -c nginx.conf
+./nginx -p "$PWD/conf" -c nginx.conf -s quit
+```
+
+PID 文件和错误日志默认写到前缀下的 `logs` 目录，所以要先创建它，目录不存在时校验也不会提示。自带的示例设置了 `daemon off`，会一直占用当前终端，最后一条命令要在第二个终端中执行。去掉这一行后，服务器会转到后台运行。
+
+| 选项 | 说明 |
+|---|---|
+| `-p PREFIX` | 相对路径的起始目录 |
+| `-c FILE` | 配置文件，相对于前缀 |
+| `-t` | 校验配置 |
+| `-T` | 校验并完整输出配置，其中可能包含密钥等敏感信息 |
+| `-q` | 校验时只输出错误 |
+| `-g 'DIRECTIVES'` | 追加全局指令 |
+| `-e FILE` | 读取配置之前使用的错误日志 |
+| `-s SIGNAL` | 向运行中的服务器发送 `reload`、`reopen`、`quit` 或 `stop` |
+| `-v`、`-V` | 输出版本，`-V` 还会显示内置路径 |
+
+`-s` 通过 PID 文件找到服务器，所以要重复启动时的 `-p`、`-c` 和 `-g` 选项。各个信号的作用见[运行、重载与监控](../guides/operations.zh.md)。
+
+## TOML
+
+```sh
 ./paced check -c static.toml
 ./paced run -c static.toml
 ```
 
-TOML 内部的路径相对配置文件解析。`check` 检查目录、证书和编译能力，不连接上游、打开日志或绑定端口。`run` 前台启动。成功返回 0，配置或运行失败返回 1，网关命令格式错误返回 2。
+| 命令 | 说明 |
+|---|---|
+| `check -c FILE` | 校验配置、目录和证书，不打开端口和日志，也不连接源站 |
+| `run -c FILE` | 在前台运行 |
+| `--version` | 输出版本和加密库 |
+| `--features` | 以 JSON 输出这个构建支持的功能 |
 
-`--features` 输出 JSON。`version` 是应用版本，`pace_version` 是链接的库版本，`gateway_only` 表明是否为独立版，`crypto` 和 `features` 描述网关能力。集成版是否支持 Lua 可用 `-v` 检查。
+`pacend` 也接受同样的命令。Windows 上的程序名是 `.\paced.exe`。
+
+`--features` 的内容包括程序版本 `version`、HTTP 库版本 `pace_version`、`gateway_only`（PACED 为 `true`）、`crypto`，以及 `features`，例如 `["http1","tls","http2","http3","dns"]`。其中不包含 Lua，可以用 `pacend -v` 查看。
+
+| 退出码 | 说明 |
+|---|---|
+| 0 | 成功 |
+| 1 | 配置无效，或服务器运行失败 |
+| 2 | 命令用法错误 |
+
+## 相对路径从哪里算起
+
+| | 配置文件 | 配置中的路径 | `include` |
+|---|---|---|---|
+| 前台 | 当前目录，或 `-p` | 配置文件所在目录，或 `-p` | 主配置文件所在目录 |
+| 服务 | `-p`，或内置前缀 | 同一前缀 | 主配置文件所在目录 |
+| TOML | 当前目录 | TOML 文件所在目录 | 不支持 |
+
+证书路径始终从主配置文件所在目录算起。
