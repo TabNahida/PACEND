@@ -173,6 +173,7 @@ The header exceptions are `proxy_set_header Connection` with `""`, `upgrade` or 
 For example, to keep a CPU affinity hint and let the OS schedule workers, use the same flag for checking and starting the service. Both commands warn even with `-q`. You can also write `--compat-level=1`.
 
 ```sh
+mkdir -p conf/logs
 ./nginx -t -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
 ./nginx -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
 ```

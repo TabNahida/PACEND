@@ -1,4 +1,4 @@
-<!-- source-hash: a24e0f4859ac -->
+<!-- source-hash: 74556cb2ee28 -->
 
 # Nginx 指令
 
@@ -175,6 +175,7 @@ PACEND 没有 HTTP 认证功能，所以 `$remote_user` 始终为空。`$cookie_
 例如，想保留自动绑核的配置，同时接受由操作系统调度线程，校验和启动时都要带上相同的选项。即使加了 `-q`，两条命令也会给出警告。这里也可以写成 `--compat-level=1`。
 
 ```sh
+mkdir -p conf/logs
 ./nginx -t -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
 ./nginx -p "$PWD/conf" -c nginx.conf -g 'worker_cpu_affinity auto;' --compat-level tuning
 ```
