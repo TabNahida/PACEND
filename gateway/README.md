@@ -100,6 +100,20 @@ Sites and routes may be in any order, because the gateway chooses them by host n
 | `host name already belongs to a site` | Two sites list the same name. |
 | `duplicate mount` | Two routes of one site have the same `prefix`. |
 
+### Compared with Nginx
+
+If you know Nginx, read `[[site]]` as a `server` block and `hosts` as `server_name`. You can have as many sites as you need, but some things work differently.
+
+| | Nginx configuration | TOML |
+|---|---|---|
+| Several host names | Several `server` blocks | Several `[[site]]` tables |
+| A certificate per site | Yes | Yes, with `[site.tls]`. The top-level `[tls]` is still required. |
+| A different port per site | Yes | No. All sites share one `listen`. |
+| Split into several files | Yes, with `include` | No. Everything is in one file. |
+| A host that no site lists | Goes to the default server | Gets a 404 |
+
+If you need different ports or separate files, run an `nginx.conf` with [PACEND](https://pacend.tab.homes/pacend/). For different ports you can also start one gateway per port, each with its own TOML file.
+
 ## How a request finds its route
 
 1. The `Host` header selects a site. An exact name takes precedence over a pattern, and a longer pattern over a shorter one. `*.example.com` covers subdomains at any depth, but not `example.com` itself. A host that no site lists gets a 404.

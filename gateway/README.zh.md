@@ -1,4 +1,4 @@
-<!-- source-hash: b71b704fa0ae -->
+<!-- source-hash: 078361c02ed4 -->
 
 # PACED · TOML 配置参考
 
@@ -101,6 +101,20 @@ upstreams = ["http://127.0.0.1:9002"]
 | `hosts: expected a nonempty array` | 站点没有写 `hosts`，或者路由写到了所属 `[[site]]` 的上方 |
 | `host name already belongs to a site` | 两个站点写了同一个主机名 |
 | `duplicate mount` | 同一站点的两条路由使用了相同的 `prefix` |
+
+### 和 Nginx 对比
+
+熟悉 Nginx 的话，可以把 `[[site]]` 看作 `server` 块，把 `hosts` 看作 `server_name`。站点数量不限，但有几处不同。
+
+| | Nginx 配置 | TOML |
+|---|---|---|
+| 多个域名 | 多个 `server` 块 | 多个 `[[site]]` |
+| 每个站点用自己的证书 | 支持 | 支持，使用 `[site.tls]`，同时要保留顶层的 `[tls]` |
+| 不同站点监听不同端口 | 支持 | 不支持，所有站点共用一个 `listen` |
+| 拆成多个文件 | 支持，使用 `include` | 不支持，都写在一个文件里 |
+| 没有站点列出请求的主机名 | 交给默认站点 | 返回 404 |
+
+需要不同端口或拆分文件时，可以用 [PACEND](https://pacend.tab.homes/zh/pacend/) 运行 `nginx.conf`。只是端口不同的话，也可以每个端口启动一个网关，各用一份 TOML 文件。
 
 ## 请求如何找到路由
 
