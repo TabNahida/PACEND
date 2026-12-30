@@ -59,9 +59,13 @@ PACEND creates the `X-Forwarded-*` headers together, and only when you ask for t
 
 **Unlike Nginx, an incoming `X-Forwarded-For` chain is discarded.** The origin sees only the direct peer of PACEND. With another proxy in front, that is the proxy's address rather than the visitor's.
 
+On `main` after Alpha 3, `proxy_redirect http://internal/base/ https://public.example/app/;` replaces that prefix in `Location` and the URL in `Refresh`. The first matching rule wins. Use `proxy_redirect off;` in a child location to keep the origin URL.
+
 ## HTTPS origins
 
 Certificates of `https://` origins are always verified against the host name in `proxy_pass`. For a private certificate authority, set `proxy_ssl_trusted_certificate`. Verification cannot be turned off.
+
+On `main` after Alpha 3, use `proxy_ssl_protocols TLSv1.3;` to require TLS 1.3 for the upstream connection. For mutual TLS, set `proxy_ssl_certificate client.pem;` and `proxy_ssl_certificate_key client.key;` together in the location for that origin. Child locations inherit the pair. Paths are relative to the main configuration file.
 
 ## Buffering
 
@@ -106,9 +110,11 @@ http {
 
 **The cache lives in memory only.** The path is required by the syntax, but no directory is created and a restart empties the cache. Every location gets its own cache with its own budget, even when several name the same zone. The budget is the smaller of `keys_zone` and `max_size`, so 5 locations with a 32m zone can use 160 MiB.
 
+On `main` after Alpha 3, cached locations accept `proxy_cache_methods GET HEAD;` and `proxy_cache_convert_head on;`. Both methods are included by default. A bodyless HEAD can reuse a cached GET. On a miss PACEND requests a GET, and PACE sends only the headers to the client. With `proxy_cache off` the origin receives HEAD unchanged. Alpha 3 always bypasses the cache for HEAD.
+
 Only GET requests with a 200 response are stored, and only if the origin marks them `public` or sends `s-maxage`. The following are never stored or served from the cache.
 
-- Requests with `Cookie`, `Authorization` or `Range`, and HEAD requests
+- Requests with `Cookie`, `Authorization` or `Range`
 - Responses with `Set-Cookie`, `Vary` or `private`
 
 An entry stays until the shortest of three times has passed: `proxy_cache_valid` (60 seconds by default), `inactive`, and the lifetime sent by the origin. Each cache holds at most 1024 entries of up to 1 MiB each. Custom keys, bypass rules and serving stale content are not available.

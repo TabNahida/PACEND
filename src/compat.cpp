@@ -1,9 +1,11 @@
 #include "compat.hpp"
 #include "access_log.hpp"
+#include "error_log.hpp"
 #include "master.hpp"
 
 #include <pace/version.hpp>
 
+#include <algorithm>
 #include <cerrno>
 #include <charconv>
 #include <fcntl.h>
@@ -205,6 +207,7 @@ struct plan
 {
     std::vector<directive> tree;
     fs::path pid, error;
+    severity threshold = severity::error;
     bool daemon = true;
     worker_settings worker;
     std::shared_ptr<access_sink> access;
@@ -263,16 +266,14 @@ struct plan
                               {
                                   fail(d, "expected a file error_log or stderr");
                               }
-                              static const std::set<std::string> levels = {"debug", "info", "notice", "warn",
-                                                                           "error", "crit", "alert",  "emerg"};
-                              if (d.args.size() == 2 && !levels.contains(d.args[1]))
+                              if (d.args.size() == 2)
                               {
-                                  fail(d, "unknown error_log level");
-                              }
-                              if (d.args.size() == 2 && args.signal.empty())
-                              {
-                                  args.compat.difference(d, compat_level::behavior,
-                                                         "the log destination is used without severity filtering");
+                                  const auto level = std::ranges::find(severity_names, d.args[1]);
+                                  if (level == severity_names.end())
+                                  {
+                                      fail(d, "unknown error_log level");
+                                  }
+                                  threshold = static_cast<severity>(level - severity_names.begin());
                               }
                               error = value;
                           }
@@ -387,13 +388,14 @@ int nginx_main(int argc, char** argv)
     }
     auto pid = initial->pid;
     auto error = initial->error;
+    error_threshold = initial->threshold;
     auto daemon = initial->daemon;
     initial.reset();
     std::weak_ptr<access_sink> access;
     auto load = [&]
     {
         plan next(args);
-        if (next.pid != pid || next.daemon != daemon || next.error != error)
+        if (next.pid != pid || next.daemon != daemon || next.error != error || next.threshold != error_threshold)
         {
             throw std::runtime_error("changing pid, daemon or error_log requires a restart");
         }

@@ -1,5 +1,7 @@
 #include "master.hpp"
+#include "error_log.hpp"
 
+#include <atomic>
 #include <cerrno>
 #include <charconv>
 #include <cstdio>
@@ -119,7 +121,10 @@ pid_t launch(const std::function<int(int)>& run, bool daemon = false)
         }
         catch (const std::exception& e)
         {
-            std::fprintf(stderr, "pacend: %s\n", e.what());
+            if (log_enabled(severity::error))
+            {
+                std::fprintf(stderr, "pacend: %s\n", e.what());
+            }
             ::_exit(1);
         }
     }
@@ -180,7 +185,10 @@ void reopen_logs(const std::function<void()>& reopen)
     }
     catch (const std::exception& e)
     {
-        std::fprintf(stderr, "pacend: reopening logs: %s\n", e.what());
+        if (log_enabled(severity::error))
+        {
+            std::fprintf(stderr, "pacend: reopening logs: %s\n", e.what());
+        }
     }
 }
 
@@ -200,6 +208,22 @@ int worker(int notice, bool quiet, const std::function<server()>& load, const st
     }
 
     auto service = load();
+    // Never retire the previous generation until every worker has successfully
+    // applied its CPU affinity. PACE calls on_worker_start after on_listening.
+    std::atomic_size_t remaining{service.options.workers};
+    const bool wait_for_workers = bool(service.options.on_worker_start);
+    if (wait_for_workers)
+    {
+        service.options.on_worker_start =
+            [start = std::move(service.options.on_worker_start), &remaining, notice](auto index)
+        {
+            start(index);
+            if (--remaining == 0)
+            {
+                ready(notice);
+            }
+        };
+    }
     auto previous = std::move(service.options.on_listening);
     service.options.on_listening = [&](auto endpoints)
     {
@@ -230,7 +254,10 @@ int worker(int notice, bool quiet, const std::function<server()>& load, const st
         {
             discard(STDERR_FILENO);
         }
-        ready(notice);
+        if (!wait_for_workers)
+        {
+            ready(notice);
+        }
     };
     service.app.run(std::move(service.options));
     return 0;
@@ -313,7 +340,10 @@ int master(int notice, const fs::path& path, const std::function<server()>& load
                 children.erase(id);
                 if (id == current && !stopping)
                 {
-                    std::fprintf(stderr, "pacend: serving child exited unexpectedly\n");
+                    if (log_enabled(severity::alert))
+                    {
+                        std::fprintf(stderr, "pacend: serving child exited unexpectedly\n");
+                    }
                     exit_code = 1;
                     stopping = true;
                 }
@@ -339,10 +369,17 @@ int master(int notice, const fs::path& path, const std::function<server()>& load
                 children.insert(next);
                 ::kill(current, SIGTERM);
                 current = next;
+                if (log_enabled(severity::notice))
+                {
+                    std::fprintf(stderr, "pacend: configuration reloaded\n");
+                }
             }
             catch (const std::exception& e)
             {
-                std::fprintf(stderr, "pacend: reload failed, keeping previous configuration: %s\n", e.what());
+                if (log_enabled(severity::error))
+                {
+                    std::fprintf(stderr, "pacend: reload failed, keeping previous configuration: %s\n", e.what());
+                }
             }
         }
         else

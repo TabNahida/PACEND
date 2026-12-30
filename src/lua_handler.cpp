@@ -1,4 +1,5 @@
 #include "lua_handler.hpp"
+#include "error_log.hpp"
 #include "lua_json.hpp"
 
 #include <lua.hpp>
@@ -438,8 +439,11 @@ std::optional<pace::http::response> lua_handler::run(const request& req, std::st
     }
     catch (const std::exception& e)
     {
-        std::fprintf(stderr, "pacend: %s%s%s: %s\n", before ? before->script_->name.c_str() : "", before ? " -> " : "",
-                     script_->name.c_str(), e.what());
+        if (log_enabled(severity::error))
+        {
+            std::fprintf(stderr, "pacend: %s%s%s: %s\n", before ? before->script_->name.c_str() : "",
+                         before ? " -> " : "", script_->name.c_str(), e.what());
+        }
         return text("Internal Server Error\n", 500);
     }
 }

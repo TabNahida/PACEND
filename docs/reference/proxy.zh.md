@@ -1,4 +1,4 @@
-<!-- source-hash: 82e3753c9288 -->
+<!-- source-hash: 25badfcb2962 -->
 
 # 代理与缓存
 
@@ -61,9 +61,13 @@ http {
 
 **和 Nginx 不同，客户端传来的 `X-Forwarded-For` 链会被丢弃。** 源站只能看到直接连接 PACEND 的那个地址。如果前面还有一层代理，看到的就是那层代理的地址，而不是访客的地址。
 
+在 Alpha 3 之后的 `main` 分支上，`proxy_redirect http://internal/base/ https://public.example/app/;` 会替换 `Location` 和 `Refresh` 中 URL 的对应前缀。多条规则按顺序取第一条匹配项。在子 location 中使用 `proxy_redirect off;` 可保留源站 URL。
+
 ## HTTPS 源站
 
 连接 `https://` 源站时，始终会用 `proxy_pass` 里的主机名校验证书。使用私有 CA 时，设置 `proxy_ssl_trusted_certificate`。证书校验无法关闭。
+
+在 Alpha 3 之后的 `main` 分支上，可以用 `proxy_ssl_protocols TLSv1.3;` 限制连接源站时只能用 TLS 1.3。如果源站要求双向 TLS，在对应的 location 内同时设置 `proxy_ssl_certificate client.pem;` 和 `proxy_ssl_certificate_key client.key;`。子 location 会继承这对证书和密钥。相对路径从主配置文件所在目录算起。
 
 ## 缓冲
 
@@ -108,9 +112,11 @@ http {
 
 **缓存只保存在内存中。** 路径是语法要求的，但不会创建目录，重启后缓存就清空了。每个 location 都有独立的缓存和预算，即使它们写了同一个缓存区。预算取 `keys_zone` 和 `max_size` 中较小的一个，所以 5 个 location 使用 32m 的缓存区，最多会占用 160 MiB。
 
+在 Alpha 3 之后的 `main` 分支上，开启缓存的 location 可以使用 `proxy_cache_methods GET HEAD;` 和 `proxy_cache_convert_head on;`。默认就包含这两种方法。无正文的 HEAD 可以复用 GET 缓存。未命中时，PACEND 向源站请求 GET，PACE 只把响应头发给客户端。设置 `proxy_cache off` 后，源站仍会收到 HEAD。Alpha 3 的 HEAD 始终绕过缓存。
+
 只有状态码为 200 的 GET 响应会被缓存，而且源站必须标记了 `public` 或发送了 `s-maxage`。以下内容既不会存入缓存，也不会从缓存返回。
 
-- 带有 `Cookie`、`Authorization` 或 `Range` 的请求，以及 HEAD 请求
+- 带有 `Cookie`、`Authorization` 或 `Range` 的请求
 - 带有 `Set-Cookie`、`Vary` 或 `private` 的响应
 
 缓存的保留时间取三者中最短的：`proxy_cache_valid`（默认 60 秒）、`inactive`，以及源站给出的有效期。每个缓存最多 1024 项，每项不超过 1 MiB。暂不支持自定义缓存键、绕过规则和返回过期内容。

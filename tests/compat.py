@@ -12,6 +12,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -63,14 +64,13 @@ def compatibility_levels(root, command):
         check.assertIn("--compat-level", result.stderr)
 
     for snippet, grade in [
-        ("sendfile on;", 1), ("tcp_nopush off;", 1),
+        ("sendfile on;", 1), ("tcp_nopush on;", 1),
         *((f"{family}_hash_{field}_size 128;", 1)
           for family in ("types", "server_names", "variables", "map") for field in ("bucket", "max")),
         ("proxy_cache_path /cache keys_zone=demo:1m;", 2),
-        ("proxy_cache_methods GET HEAD;", 2),
         ('proxy_set_header Connection "";', 2),
         ("proxy_set_header Upgrade $http_upgrade;", 2),
-        ("ssl_prefer_server_ciphers on;", 3), ("ssl_prefer_server_ciphers off;", 3)
+        ("ssl_prefer_server_ciphers off;", 3)
     ]:
         included.write_text("\n" + snippet)
         for level in (0, grade - 1, grade):
@@ -99,16 +99,21 @@ def compatibility_levels(root, command):
     check.assertEqual(result.stderr.count("warning:"), 2)
     for snippet in ("sendfile maybe;", "sendfile off; sendfile on;", "ssl_prefer_server_ciphers none;",
                     "tcp_nopush on extra;", "map_hash_max_size 0;", "proxy_cache_path /cache levels=1;",
-                    "limit_req zone=api;", "auth_basic private;", "compat_level policy;", "misspelled on;"):
+                    "proxy_redirect default;", "proxy_redirect http://internal/ https://$host/;",
+                    "proxy_redirect off; proxy_redirect http://one/ https://two/;",
+                    "proxy_cache_methods GET POST;", "proxy_cache_convert_head off;", "limit_req zone=api;", "auth_basic private;", "compat_level policy;", "misspelled on;"):
         included.write_text(snippet)
         check.assertEqual(run(local, "--compat-level=3", "-t", success=False).returncode, 1, snippet)
     # The same names inside map are data rather than policy directives.
     included.write_text("map $host $mapped { sendfile ok; tcp_nopush ok; }")
     check.assertEqual(run(command, "-tq").stderr, "")
-    result = run(command, "-t", "-g", "error_log stderr info;", success=False)
-    check.assertIn("[behavior] error_log", result.stderr)
+    included.write_text("sendfile off; tcp_nopush off; ssl_prefer_server_ciphers on; proxy_redirect off; proxy_cache_methods GET HEAD;")
+    check.assertEqual(run(local, "-tq").stderr, "")
+    for level in ("debug", "info", "notice", "warn", "error", "crit", "alert", "emerg"):
+        check.assertEqual(run(command, "-tq", "-g", f"error_log stderr {level};").stderr, "")
+    result = run(command, "-t", "--compat-level=3", "-g", "error_log stderr verbose;", success=False)
+    check.assertIn("unknown error_log level", result.stderr)
     check.assertIn("command line:1:", result.stderr)
-    check.assertIn("warning:", run(command, "-t", "--compat-level=behavior", "-g", "error_log stderr info;").stderr)
     for rule in ("return 444;", "if ($host = blocked) { return 444; }"):
         included.write_text("server { listen 127.0.0.1:8081; location / { " + rule + " } }")
         check.assertIn("[behavior] return", run(local, "-t", success=False).stderr)
@@ -118,7 +123,7 @@ def compatibility_levels(root, command):
 def configure(root, port, command):
     config = root / "conf/nginx.conf"
     config.write_text("""pid logs/nginx.pid;
-error_log logs/error.log;
+error_log logs/error.log notice;
 working_directory logs;
 events {}
 http {
@@ -147,12 +152,17 @@ http {
 """)
     test = run(command, "-t")
     check.assertIn("successful (PACEND)", test.stderr + test.stdout)
-    affinity = run(command, "-t", "-g", "worker_cpu_affinity auto;", success=False)
-    check.assertEqual(affinity.returncode, 1)
-    check.assertIn("command line:1:", affinity.stderr)
-    affinity = run(command, "-t", "--compat-level=tuning", "-g", "worker_cpu_affinity auto;")
-    check.assertIn("without pinning", affinity.stderr)
-    check.assertNotEqual(run(command, "-t", "--compat-level=3", "-g", "worker_cpu_affinity 0010;", success=False).returncode, 0)
+    if sys.platform.startswith(("linux", "freebsd")):
+        check.assertEqual(run(command, "-tq", "-g", "worker_cpu_affinity auto;").stderr, "")
+    else:
+        affinity = run(command, "-t", "-g", "worker_cpu_affinity auto;", success=False)
+        check.assertEqual(affinity.returncode, 1)
+        check.assertIn("command line:1:", affinity.stderr)
+        affinity = run(command, "-t", "--compat-level=tuning", "-g", "worker_cpu_affinity auto;")
+        check.assertIn("without CPU pinning", affinity.stderr)
+    for masks in ("0000", "0012", "auto 00", "auto 11 11"):
+        result = run(command, "-t", "--compat-level=3", "-g", f"worker_cpu_affinity {masks};", success=False)
+        check.assertNotEqual(result.returncode, 0)
     quiet = run(command, "-t", "-q")
     check.assertEqual(quiet.stdout + quiet.stderr, "")
     dump = run(command, "-t", "-T", "-q", "-g", "daemon off;")
@@ -231,6 +241,7 @@ def exercise(command, port, pidfile, site, daemon):
             site.write_text(valid.replace("return 200 first;", "sendfile on; return 200 second;"))
             run(command, "-s", "reload")
             wait_for(lambda: response(port) == (200, b"second"), "updated response after reload")
+            wait_for(lambda: "configuration reloaded" in errors.read_text(), "notice-level reload log")
             check.assertEqual(int(pidfile.read_text()), pid)
             run(command, "-s", "reopen")
             check.assertEqual(response(port), (200, b"second"))
@@ -364,6 +375,40 @@ http {{
         check.assertEqual((root / "logs/fields.log").read_text(), "enabled 44\n")
 
 
+def runtime_settings(root, command, port):
+    config = root / "conf/nginx.conf"
+    pidfile = root / "logs/nginx.pid"
+    errors = root / "logs/threshold.log"
+    affinity = sys.platform.startswith(("linux", "freebsd"))
+    pin = "worker_cpu_affinity auto;" if affinity else ""
+    if sys.platform == "linux":
+        cpus = sorted(os.sched_getaffinity(0))
+        a, b = cpus[0], cpus[-1]
+        for masks in (f"{1 << a:b} {1 << b:b}", f"auto {(1 << a) | (1 << b):b}"):
+            config.write_text(f"worker_processes 2; worker_cpu_affinity {masks}; events {{}} "
+                              f"http {{ server {{ listen {HOST}:{port}; }} }}")
+            check.assertEqual(run(command, "-tq").stderr, "")
+        pin = f"worker_cpu_affinity auto {(1 << a) | (1 << b):b};"
+    base = f"""daemon off; pid logs/nginx.pid; worker_processes 2; {pin}
+error_log logs/threshold.log crit;
+events {{}}
+http {{ access_log off; server {{ listen {HOST}:{port}; location / {{ return 200 before; }} }} }}
+"""
+    config.write_text(base)
+    with running(command, port):
+        wait_for(lambda: response(port) == (200, b"before"), "worker startup")
+        if sys.platform == "linux":
+            pid = int(pidfile.read_text())
+            worker = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()[0]
+            masks = [os.sched_getaffinity(int(t.name)) for t in Path(f"/proc/{worker}/task").iterdir()]
+            for cpu in {a, b}:
+                check.assertIn({cpu}, masks)
+        config.write_text(base.replace("before", "after"))
+        run(command, "-s", "reload")
+        wait_for(lambda: response(port) == (200, b"after"), "threshold reload")
+    check.assertNotIn("configuration reloaded", errors.read_text())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pacend", type=Path)
@@ -385,6 +430,7 @@ def main():
             site = configure(root, port, command)
         exercise(command, port, pidfile, site, daemon=False)
         exercise(command, port, pidfile, site, daemon=True)
+        runtime_settings(root, command, port)
         mapped_site(root, command, port)
         relay_site(root, command, port)
     print("nginx CLI and lifecycle tests passed")

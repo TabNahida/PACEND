@@ -107,6 +107,9 @@ class Origin(http.server.BaseHTTPRequestHandler):
             if self.path == "/cache/authority":
                 payload += f" {self.headers.get('Host')} {self.headers.get('X-Forwarded-Host')}".encode()
         self.send_response(404 if self.path == "/missing-origin" else 200)
+        if self.path.startswith("/redirect/"):
+            self.send_header("Location", "http://internal/base/page?a=1")
+            self.send_header("Refresh", "2; URL=http://internal/base/next")
         self.send_header("X-Origin", "present")
         if self.path.startswith(("/cache/", "/off/")):
             policy = {"/cache/private": "private, max-age=60", "/cache/nostore": "no-store"}
@@ -164,6 +167,7 @@ def configure(binary, root, port, upstream, down, lua):
         proxy_cache api;
         proxy_cache_valid 200 30s;
         proxy_cache_methods GET HEAD;
+        proxy_cache_convert_head on;
         location /cache/ {{ proxy_hide_header X-Origin; proxy_pass http://group$request_uri; }}
         location = /headers/child {{
             proxy_cache off;
@@ -214,6 +218,15 @@ http {
             proxy_request_buffering off;
         }
         location /original/ { proxy_pass http://backend; }
+        location /redirect/ {
+            proxy_redirect http://internal/base/ https://public.example/app/;
+            proxy_redirect http://internal/ https://fallback.example/;
+            proxy_pass http://backend;
+            proxy_buffering off;
+            add_header X-Redirect yes;
+            location /redirect/buffered { proxy_buffering on; proxy_pass http://backend; }
+            location /redirect/raw { proxy_redirect off; proxy_pass http://backend; }
+        }
         location = /headers/fixed {
             proxy_pass http://backend$request_uri;
             proxy_set_header Host fixed.example;
@@ -317,6 +330,13 @@ def exercise(conn, lua, origin):
             check.assertEqual(body, expected, f"{method} {path}")
         return response.headers, body
 
+    for kind in ("stream", "buffered", "raw"):
+        target = "http://internal/base/" if kind == "raw" else "https://public.example/app/"
+        fields, _ = request("/redirect/" + kind)
+        check.assertEqual(fields["Location"], target + "page?a=1")
+        check.assertEqual(fields["Refresh"], "2; URL=" + target + "next")
+        check.assertEqual(fields["X-Redirect"], "yes")
+
     headers, _ = request("/", b"welcome")
     check.assertEqual(headers["Content-Type"], "text/custom")
     headers, _ = request("/test.dat", b"data")
@@ -409,7 +429,15 @@ def exercise(conn, lua, origin):
     check.assertEqual(origin.hits[url], 2)
     other = url.replace("item=1", "item=2")
     request(other, f"{other} 1".encode(), Host="cache.test")
-    request(url, b"", method="HEAD", Host="cache.test")
+    fields, _ = request(url, b"", method="HEAD", Host="cache.test")
+    check.assertEqual(fields["Content-Length"], str(len(f"{url} 1")))
+    check.assertEqual(origin.hits[url], 2, "HEAD should reuse the warm GET")
+    for prefix, hits in [("cache", 1), ("off", 2)]:
+        cold = f"/{prefix}/cold-head"
+        fields, _ = request(cold, b"", method="HEAD", Host="cache.test")
+        check.assertEqual(fields["Content-Length"], str(len(f"{cold} 1")))
+        request(cold, f"{cold} {hits}".encode(), Host="cache.test")
+        check.assertEqual(origin.hits[cold], hits)
     for url in ("/cache/private", "/cache/nostore", "/off/public"):
         for n in (1, 2):
             request(url, f"{url} {n}".encode(), Host="cache.test")

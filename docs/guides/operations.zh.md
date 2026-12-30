@@ -1,4 +1,4 @@
-<!-- source-hash: 0496c1ad750d -->
+<!-- source-hash: 4ea5928148e7 -->
 
 # 运行、重载与监控
 
@@ -31,9 +31,11 @@
 
 新配置会在另一个进程中启动，准备好以后接管新连接，旧进程处理完手上的请求再退出。这段时间里两个进程都会占用内存。
 
-**即使新配置无法启动，重载命令也会显示成功**，因为它只负责送达信号。这时旧配置会继续运行，错误日志中会出现 `reload failed, keeping previous configuration`。每次重载后都应该查看日志，并请求一个改动过的页面。
+**即使新配置无法启动，重载命令也会显示成功**，因为它只负责送达信号。这时旧配置会继续运行，默认级别下错误日志中会出现 `reload failed, keeping previous configuration`。每次重载后都应该查看日志，并请求一个改动过的页面。
 
 修改 `pid`、`daemon` 和 `error_log` 后需要完整重启。
+
+Alpha 3 之后的 `main` 分支会记录达到或高于 `error_log` 指定级别的服务日志。级别从低到高是 `debug`、`info`、`notice`、`warn`、`error`（默认）、`crit`、`alert`、`emerg`。例如，`error_log logs/error.log notice;` 会记录成功的重载。默认级别只记录失败的重载。命令行校验信息和兼容警告不受这个级别限制。
 
 ## 重载证书
 
@@ -56,7 +58,7 @@ mv /srv/pacend/logs/access.log /srv/pacend/logs/access.log.1
 
 运行 TOML 的网关会一直写入改名后的文件，直到重启。
 
-访问日志由后台写入。磁盘跟不上时，会丢弃新的日志，不会拖慢请求。服务模式会在错误日志中给出警告，使用 TOML 时可以通过[指标](../../gateway/observability.zh.md)查看丢弃的数量。
+访问日志由后台写入。磁盘跟不上时，会丢弃新的日志，不会拖慢请求。服务模式会在日志级别允许时给出警告，使用 TOML 时可以通过[指标](../../gateway/observability.zh.md)查看丢弃的数量。
 
 ## 权限
 

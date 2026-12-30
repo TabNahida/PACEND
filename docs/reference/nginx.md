@@ -2,7 +2,9 @@
 
 [简体中文](nginx.zh.md) · [PACEND](../pacend/README.md)
 
-This page shows which Nginx directives PACEND accepts and where it behaves differently from Nginx. Anything not listed is rejected when the configuration is checked, with the file and line number.
+This page describes the current `main` branch. If you installed v0.1.0-alpha.3, use the [Alpha 3 directive list](https://github.com/TabNahida/PACEND/blob/v0.1.0-alpha.3/docs/reference/nginx.md). The worker affinity, log filtering, TLS, redirect and HEAD cache changes below came after that release.
+
+Unknown directives fail validation with a file name and line number.
 
 ```sh
 ./pacend -t -c conf/nginx.conf
@@ -21,8 +23,10 @@ These are accepted in both modes.
 | `worker_processes` | `auto`, 1 to 1024 | Workers are threads in one process, not separate processes. |
 | `worker_connections` | 1 to 10000000 | Multiplied by the number of workers to give the TCP connection limit of each listening address |
 | `worker_shutdown_timeout` | A time | How long active requests may continue after a stop signal |
-| `worker_cpu_affinity` | `auto` | `tuning`. The OS schedules threads. |
+| `worker_cpu_affinity` | `auto`, `auto MASK` or one binary mask per worker | Linux and FreeBSD bind PACE worker threads. On macOS only `auto` is accepted, with `tuning` and no pinning. |
 | `multi_accept`, `accept_mutex` | `off` | |
+
+For automatic binding, workers cycle through the CPUs available to the process. On Linux and FreeBSD, `worker_cpu_affinity auto 0101;` cycles through CPUs 0 and 2. With two workers, `worker_cpu_affinity 0001 0100;` selects those CPUs explicitly. Empty masks and unavailable CPUs fail validation.
 
 These work only in [service mode](../pacend/README.md). In the foreground they are errors, except `daemon off`.
 
@@ -32,7 +36,7 @@ These work only in [service mode](../pacend/README.md). In the foreground they a
 | `pid`, `working_directory` | A path | |
 | `daemon` | `on`, `off` | |
 | `master_process` | `on` | |
-| `error_log` | A file or `stderr` | Specifying a level requires `behavior`. No severity filtering. No `syslog:`. |
+| `error_log` | A file or `stderr`, optionally followed by a level | Default `error`. [Severity filtering](../guides/operations.md) applies to PACEND service messages. No `syslog:`. |
 | `worker_priority`, `worker_rlimit_nofile` | A number | |
 | `access_log` | `off`, or a file with format and `if=` | The foreground accepts only `off`. No `syslog:` and no variables in the path. |
 | `log_format` | Any template | Supports `escape=default`, `json` and `none`. |
@@ -50,6 +54,7 @@ These work only in [service mode](../pacend/README.md). In the foreground they a
 | `keepalive_timeout` | One time, default 75s | The second parameter is not supported. |
 | `keepalive_requests` | A number, default 1000 | |
 | `tcp_nodelay` | `on` | `off` is an error. |
+| `sendfile`, `tcp_nopush` | `off` | `on` still requires `tuning` and does not enable kernel file transfer or TCP corking. |
 | `server_tokens` | `off` | `on` is an error. |
 
 Servers on the same port must use the same body, timeout, keep-alive and TLS protocol settings. Set them once in the `http` block to avoid conflicts. If several addresses share a port, for example IPv4 and IPv6, each must serve the same set of servers.
@@ -98,7 +103,11 @@ Related pages cover [static files and FastCGI](../guides/files.md), [Lua](../gui
 | `proxy_read_timeout` | A time, default 60s | Also covers connecting and sending |
 | `proxy_buffering`, `proxy_request_buffering` | `on`, `off` | The default differs. See [buffering](proxy.md). |
 | `proxy_ssl_verify`, `proxy_ssl_server_name` | `on` | Always on. `off` is an error. |
+| `proxy_redirect` | `off` or two literal HTTP(S) URL prefixes | Rewrites `Location` and `Refresh`. The first match wins. No `default`, variables or regular expressions. |
 | `proxy_ssl_trusted_certificate` | A PEM file | |
+| `proxy_ssl_protocols` | `TLSv1.2`, `TLSv1.3` | Version selection for HTTPS origins |
+| `proxy_ssl_certificate`, `proxy_ssl_certificate_key` | PEM files | Set both together for a client certificate. Relative paths start at the main configuration directory. |
+| `proxy_cache_convert_head` | `on` | Cached locations use a GET for a bodyless HEAD and send only the headers. |
 | `proxy_cache_path`, `proxy_cache`, `proxy_cache_valid`, `proxy_cache_methods` | See [caching](proxy.md) | `proxy_cache_path` requires `behavior`. The cache is held in memory and never written to disk. |
 
 ## FastCGI
@@ -119,7 +128,8 @@ Related pages cover [static files and FastCGI](../guides/files.md), [Lua](../gui
 | `ssl_protocols` | `TLSv1.2`, `TLSv1.3` | |
 | `ssl_session_cache` | `off`, `none` | `shared:` is an error. Use session tickets. |
 | `ssl_session_tickets`, `ssl_session_timeout` | As in Nginx | |
-| `ssl_prefer_server_ciphers` | `on`, `off` | `policy`. PACE chooses the cipher order. |
+| `ssl_prefer_server_ciphers` | `on` | PACE uses server order. `off` requires `policy`. |
+| `ssl_ecdh_curve` | `auto` or a colon-separated list | `X25519`, `prime256v1` (`secp256r1`, `P-256`), `secp384r1` (`P-384`). No duplicates. |
 | `ssl_early_data` | `off` | |
 | `http2`, `http3` | `on` | HTTP/2 is always available over TLS. |
 | `http2_max_concurrent_streams`, `http3_max_concurrent_streams` | 1 to 10000 | |
@@ -166,13 +176,13 @@ The check stops at the first difference. To see them all at once, run `-t` with 
 | `--compat-level` | What else is allowed |
 |---|---|
 | `strict` (0, default) | None of the differences below. |
-| `tuning` (1) | `sendfile` and `tcp_nopush` leave file reads and TCP writes to PACE. `worker_cpu_affinity auto` leaves scheduling to the OS. PACEND uses its own tables regardless of the `_hash_max_size` and `_hash_bucket_size` settings for `types`, `server_names`, `variables` and `map`. |
-| `behavior` (2) | `error_log` uses the destination without filtering by the specified level. `proxy_cache_path` allocates a memory budget per location with no disk cache. `proxy_cache_methods` cannot add HEAD. `return 444` sends an HTTP response. PACE handles the upgrade headers listed below automatically. |
-| `policy` (3) | PACE decides cipher order for either value of `ssl_prefer_server_ciphers`. With a non-root master, `user` leaves the process identity unchanged. |
+| `tuning` (1) | `sendfile on` and `tcp_nopush on` leave file reads and TCP writes to PACE. On macOS, `worker_cpu_affinity auto` leaves scheduling to the OS. PACEND uses its own tables regardless of the `_hash_max_size` and `_hash_bucket_size` settings for `types`, `server_names`, `variables` and `map`. |
+| `behavior` (2) | `proxy_cache_path` allocates a memory budget per location with no disk cache. `return 444` sends an HTTP response. PACE handles the upgrade headers listed below automatically. |
+| `policy` (3) | `ssl_prefer_server_ciphers off` still uses server order. With a non-root master, `user` leaves the process identity unchanged. |
 
 The header exceptions are `proxy_set_header Connection` with `""`, `upgrade` or a defined `$connection_upgrade` and `proxy_set_header Upgrade $http_upgrade`. Unknown directives, invalid arguments and unsupported controls such as `limit_req` still fail at every level.
 
-For example, to keep a CPU affinity hint and let the OS schedule workers, use the same flag for checking and starting the service. Both commands warn even with `-q`. You can also write `--compat-level=1`.
+On macOS, to leave CPU scheduling to the OS while keeping `worker_cpu_affinity auto`, use the same flag for checking and starting the service. Both commands warn even with `-q`. On Linux and FreeBSD, omit `--compat-level tuning` for this example.
 
 ```sh
 mkdir -p conf/logs
@@ -192,9 +202,8 @@ Each of these stops the configuration check. The right column says whether you c
 | `client_body_buffer_size`, `client_header_buffer_size`, `large_client_header_buffers` | Remove. Buffers are managed by PACE. |
 | `proxy_buffers`, `proxy_buffer_size`, `proxy_busy_buffers_size`, `gzip_buffers` | Remove. Buffers are managed by PACE. |
 | `gzip_proxied`, `gzip_disable`, `gzip_http_version`, `gzip_static` | Remove, then check which responses are compressed. |
-| `ssl_ciphers`, `ssl_dhparam`, `ssl_ecdh_curve`, `ssl_stapling` | Remove if PACE's fixed selection meets your policy. |
+| `ssl_ciphers`, `ssl_dhparam`, `ssl_stapling` | Remove if PACE's fixed selection meets your policy. |
 | `proxy_connect_timeout`, `proxy_send_timeout` | Remove. `proxy_read_timeout` covers the exchange. |
-| `proxy_redirect` | Remove `off`. For other values, make the origin send public URLs in `Location`. |
 | `charset` | Put it into the type, as in `default_type "text/html; charset=utf-8"`. |
 | `proxy_next_upstream`, `proxy_cache_key`, `proxy_cache_bypass`, `resolver` | No equivalent. Review whether the site depends on them. |
 | `limit_req`, `limit_conn`, `limit_rate`, `limit_except`, `satisfy` | Enforce limits in front of PACEND or in the application. |

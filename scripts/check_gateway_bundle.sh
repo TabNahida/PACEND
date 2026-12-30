@@ -49,5 +49,8 @@ if [ "$program" = pacend ]; then
     for suite in compat integration directives files fastcgi; do
         "${PYTHON:-python3}" -B "tests/$suite.py" "$bundle/pacend"
     done
+    if [ "$(uname -s)" = Linux ]; then
+        "${PYTHON:-python3}" -B tests/tls.py "$bundle/pacend" --skip-curl
+    fi
 fi
 "${PYTHON:-python3}" -B tests/gateway/pacend.py "$bundle/$program" --bundle "$bundle" "$@"

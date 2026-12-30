@@ -6,6 +6,8 @@
 #include "server.hpp"
 
 #include <pace/crypto/certificates.hpp>
+#include <pace/crypto/key_exchange.hpp>
+#include <pace/http/url.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -411,6 +413,71 @@ const directive* lua_code(scope& block, bool access)
     return d;
 }
 
+pace::tls::protocol_version protocols(const directive& d)
+{
+    using version = pace::tls::protocol_version;
+    bool v12 = false, v13 = false;
+    for (const auto& token : d.args)
+    {
+        if (token == "TLSv1.2")
+        {
+            v12 = true;
+        }
+        else if (token == "TLSv1.3")
+        {
+            v13 = true;
+        }
+        else
+        {
+            fail(d, "PACE supports TLSv1.2 and TLSv1.3");
+        }
+    }
+    return v12 && v13 ? version::automatic : v13 ? version::tls13 : version::tls12;
+}
+
+std::vector<pace::crypto::named_group> curves(const directive& d)
+{
+    using group = pace::crypto::named_group;
+    std::vector<group> result;
+    std::string_view list = d.args[0];
+    if (list == "auto")
+    {
+        return result;
+    }
+    for (;;)
+    {
+        const auto colon = list.find(':');
+        const auto name = list.substr(0, colon);
+        group id;
+        if (name == "X25519")
+        {
+            id = group::x25519;
+        }
+        else if (name == "prime256v1" || name == "secp256r1" || name == "P-256")
+        {
+            id = group::p256;
+        }
+        else if (name == "secp384r1" || name == "P-384")
+        {
+            id = group::p384;
+        }
+        else
+        {
+            fail(d, "unsupported ssl_ecdh_curve group '" + std::string(name) + "'");
+        }
+        if (std::ranges::find(result, id) != result.end())
+        {
+            fail(d, "duplicate ssl_ecdh_curve group");
+        }
+        result.push_back(id);
+        if (colon == list.npos)
+        {
+            return result;
+        }
+        list.remove_prefix(colon + 1);
+    }
+}
+
 struct settings
 {
     const cache_zones& zones;
@@ -418,7 +485,10 @@ struct settings
     cache_zone cache;
     std::chrono::seconds validity = 60s;
     std::shared_ptr<const pace::crypto::trust_store> trust;
+    std::shared_ptr<const pace::crypto::credentials> proxy_identity;
+    pace::tls::protocol_version proxy_version = pace::tls::protocol_version::automatic;
     bool proxy_h2{};
+    std::vector<std::pair<std::string, std::string>> proxy_redirects;
     file_settings files;
     variables vars;
     request_rules rules;
@@ -447,9 +517,61 @@ struct settings
             timeout = timeout_value(*d);
         }
 
+        auto redirects = block.many("proxy_redirect", 1, 2);
+        if (!redirects.empty())
+        {
+            proxy_redirects.clear();
+        }
+        for (auto rule : redirects)
+        {
+            if (redirects.size() == 1 && rule->args.size() == 1 && rule->args[0] == "off")
+            {
+                break;
+            }
+            const auto literal_url = [](const std::string& value)
+            {
+                const auto url = http::url::parse(value);
+                return url && (url->scheme == "http" || url->scheme == "https") && !value.contains('$');
+            };
+            if (rule->args.size() != 2 || !std::ranges::all_of(rule->args, literal_url))
+            {
+                fail(*rule, "expected proxy_redirect off or two literal HTTP(S) URL prefixes");
+            }
+            proxy_redirects.emplace_back(rule->args[0], rule->args[1]);
+        }
+
         // PACE verifies the peer against its URL hostname and sends SNI for DNS names.
         block.require_value("proxy_ssl_server_name", "on");
         block.require_value("proxy_ssl_verify", "on");
+        if (auto d = block.single("proxy_ssl_protocols", 1, 4))
+        {
+            proxy_version = protocols(*d);
+        }
+        auto cert = block.one("proxy_ssl_certificate");
+        auto key = block.one("proxy_ssl_certificate_key");
+        if (cert || key)
+        {
+            if (!cert || !key)
+            {
+                fail(cert ? *cert : *key, "proxy_ssl_certificate and proxy_ssl_certificate_key must be set together");
+            }
+            for (auto file : {cert, key})
+            {
+                if (file->args[0].empty() || file->args[0].contains('$'))
+                {
+                    fail(*file, "expected a static PEM file path");
+                }
+            }
+            try
+            {
+                proxy_identity =
+                    pace::crypto::credentials::from_pem_files(config_dir / cert->args[0], config_dir / key->args[0]);
+            }
+            catch (const std::exception& e)
+            {
+                fail(*cert, e.what());
+            }
+        }
         if (auto d = block.one("proxy_ssl_trusted_certificate"))
         {
             if (d->args[0].empty() || d->args[0].contains('$'))
@@ -498,11 +620,10 @@ struct settings
                     fail(*d, "only GET and HEAD are allowed in proxy_cache_methods");
                 }
             }
-            if (std::ranges::find(d->args, "HEAD") != d->args.end())
-            {
-                block.compat.difference(*d, compat_level::behavior, "PACE caches GET responses only, not HEAD");
-            }
         }
+        // Nginx always includes GET and HEAD. Separate HEAD keys would require
+        // a cache policy that PACE does not expose.
+        block.require_value("proxy_cache_convert_head", "on");
     }
 
     void read(scope& block, const fs::path& prefix, bool location = false)
@@ -664,9 +785,14 @@ struct settings
                 {
                     fail(*d, "expected on or off for " + d->name);
                 }
-                block.compat.difference(*d, compat_level::tuning, d->name == "sendfile"
-                    ? "files are read into memory regardless of this setting"
-                    : "PACE manages TCP writes without applying TCP_NOPUSH");
+                // The file handler reads into memory and PACE never enables TCP_NOPUSH.
+                if (d->args[0] == "off")
+                {
+                    continue;
+                }
+                block.compat.difference(*d, compat_level::tuning,
+                                        d->name == "sendfile" ? "files are read into memory regardless of this setting"
+                                                              : "PACE manages TCP writes without applying TCP_NOPUSH");
             }
         }
         flag("proxy_intercept_errors", intercept_errors);
@@ -809,9 +935,19 @@ http::handler proxy(const directive& d, const groups& pools, settings& opts, std
             edits.erase(host_rule);
         }
     }
-    if (opts.trust && (scheme == "https://" || scheme == "h2://" || scheme == "h3://"))
+    if (scheme == "https://" || scheme == "h2://" || scheme == "h3://")
     {
-        options.upstream_tls.emplace().trust = opts.trust;
+        if (scheme == "h3://" && opts.proxy_version == pace::tls::protocol_version::tls12)
+        {
+            fail(d, "HTTP/3 upstreams require TLSv1.3");
+        }
+        auto& tls = options.upstream_tls.emplace();
+        if (opts.trust)
+        {
+            tls.trust = opts.trust;
+        }
+        tls.version = opts.proxy_version;
+        tls.identity = opts.proxy_identity;
     }
     options.cache.max_bytes = opts.cache.budget;
     options.cache.ttl = std::min(opts.cache.inactive, opts.validity);
@@ -847,11 +983,54 @@ http::handler proxy(const directive& d, const groups& pools, settings& opts, std
     {
         options.relay_threshold = 128 * 1024;
     }
-    const bool native = options.relay_threshold && scheme == "http://" && opts.policy.configure_relay(options);
+    if (!opts.proxy_redirects.empty())
+    {
+        // Edit final fields through PACE so cached responses retain the origin URLs.
+        options.response_headers = [rules = std::move(opts.proxy_redirects)](unsigned, http::header_map& fields)
+        {
+            for (auto& field : fields)
+            {
+                std::size_t start = 0;
+                if (pace::ascii::iequals(field.name, "Refresh"))
+                {
+                    start = pace::ascii::to_lower(field.value).find("url=");
+                    if (start == std::string::npos)
+                    {
+                        continue;
+                    }
+                    start += 4;
+                }
+                else if (!pace::ascii::iequals(field.name, "Location"))
+                {
+                    continue;
+                }
+                for (const auto& [from, to] : rules)
+                {
+                    if (field.value.compare(start, from.size(), from) == 0)
+                    {
+                        field.value.replace(start, from.size(), to);
+                        break;
+                    }
+                }
+            }
+        };
+    }
+    // PACE's general and HTTP/1-only response edits are mutually exclusive.
+    const bool native = options.relay_threshold && scheme == "http://" && !options.response_headers &&
+                        opts.policy.configure_relay(options);
     gateway::reverse_proxy service("/", std::move(targets), std::move(options));
     if (buffered)
     {
-        return [service](http::request req) { return service(std::move(req)); };
+        return [service, cache = opts.cache.budget != 0](http::request req)
+        {
+            // Only convert the upstream copy after evaluating request variables.
+            // PACE caches the GET and suppresses the body for the original HEAD.
+            if (cache && req.method == "HEAD" && req.body.empty())
+            {
+                req.method = "GET";
+            }
+            return service(std::move(req));
+        };
     }
     opts.policy.streaming = true;
     auto handler = service.as_handler();
@@ -1074,6 +1253,7 @@ struct limits
     std::optional<std::size_t> h2_streams, h3_streams;
     ms idle = 75s, send = 60s, accept = 5s, request = 300s;
     pace::tls::protocol_version tls_version = pace::tls::protocol_version::automatic;
+    std::vector<pace::crypto::named_group> tls_groups;
     bool tickets = true;
     bool cache_off = false;
     std::chrono::seconds session_timeout = 5min;
@@ -1089,7 +1269,11 @@ struct limits
             {
                 fail(*d, "expected ssl_prefer_server_ciphers on or off");
             }
-            block.compat.difference(*d, compat_level::policy, "PACE chooses the TLS cipher order independently");
+            // PACE selects the first mutually supported suite in server order for TLS 1.2 and 1.3.
+            if (d->args[0] == "off")
+            {
+                block.compat.difference(*d, compat_level::policy, "PACE uses server cipher order, not client order");
+            }
         }
         if (auto d = block.one("http2_max_concurrent_streams"))
         {
@@ -1134,32 +1318,13 @@ struct limits
         {
             request = timeout_value(*d);
         }
-        auto versions = block.many("ssl_protocols", 1, 4);
-        if (versions.size() > 1)
+        if (auto d = block.single("ssl_protocols", 1, 4))
         {
-            fail(*versions[1], "duplicate ssl_protocols");
+            tls_version = protocols(*d);
         }
-        if (!versions.empty())
+        if (auto d = block.one("ssl_ecdh_curve"))
         {
-            bool v12 = false, v13 = false;
-            for (const auto& version : versions[0]->args)
-            {
-                if (version == "TLSv1.2")
-                {
-                    v12 = true;
-                }
-                else if (version == "TLSv1.3")
-                {
-                    v13 = true;
-                }
-                else
-                {
-                    fail(*versions[0], "PACE supports TLSv1.2 and TLSv1.3");
-                }
-            }
-            tls_version = v12 && v13 ? pace::tls::protocol_version::automatic
-                          : v13      ? pace::tls::protocol_version::tls13
-                                     : pace::tls::protocol_version::tls12;
+            tls_groups = curves(*d);
         }
         if (auto d = block.one("client_max_body_size"))
         {
@@ -1306,6 +1471,7 @@ struct listener
             }
             http::tls_listen_options opts;
             opts.tls.version = bounds.tls_version;
+            opts.tls.groups = bounds.tls_groups;
             // A listener has a private key ring, shared by its worker threads.
             // Reloading a generation starts a fresh ring. Early data remains off.
             if (bounds.tickets && !bounds.cache_off)
@@ -1599,13 +1765,9 @@ server configure(const std::vector<directive>& tree, const fs::path& file, const
         result.options.workers =
             d->args[0] == "auto" ? std::max(1u, std::thread::hardware_concurrency()) : number(*d, d->args[0], 1024);
     }
-    if (auto d = main.one("worker_cpu_affinity"))
+    if (auto d = main.single("worker_cpu_affinity", 1, 1024))
     {
-        if (d->args[0] != "auto")
-        {
-            fail(*d, "explicit worker CPU masks are not supported");
-        }
-        compat.difference(*d, compat_level::tuning, "the OS schedules worker threads without pinning");
+        worker_affinity(*d, compat, result.options);
     }
     if (auto d = main.one("worker_shutdown_timeout"))
     {

@@ -29,9 +29,11 @@ If the server was started with `--compat-level`, add the same option to the `-t`
 
 The new configuration starts in a separate process. Once it is ready, it takes over new connections, and the old process finishes its requests and exits. During that time both use memory.
 
-**The reload command succeeds even if the new configuration cannot start.** It only delivers the signal. In that case the old configuration keeps running and the error log contains `reload failed, keeping previous configuration`. Check the log after each reload and request a page that you changed.
+**The reload command succeeds even if the new configuration cannot start.** It only delivers the signal. In that case the old configuration keeps running and at the default level the error log contains `reload failed, keeping previous configuration`. Check the log after each reload and request a page that you changed.
 
 Changes to `pid`, `daemon` and `error_log` need a full restart.
+
+On `main` after Alpha 3, the service logs messages at or above the level in `error_log`. From lowest to highest these are `debug`, `info`, `notice`, `warn`, `error` (default), `crit`, `alert` and `emerg`. For example, `error_log logs/error.log notice;` includes successful reloads. The default records failed reloads only. Configuration checks and compatibility warnings stay visible regardless of the threshold.
 
 ## Reload a certificate
 
@@ -54,7 +56,7 @@ mv /srv/pacend/logs/access.log /srv/pacend/logs/access.log.1
 
 A gateway running TOML keeps writing to the renamed file until you restart it.
 
-Access logs are written in the background. If the disk cannot keep up, new entries are dropped instead of slowing down requests. In service mode a warning appears in the error log. With TOML, the [metrics](../../gateway/observability.md) count them.
+Access logs are written in the background. If the disk cannot keep up, new entries are dropped instead of slowing down requests. Service mode logs a warning when the threshold allows it. With TOML, the [metrics](../../gateway/observability.md) count them.
 
 ## Permissions
 

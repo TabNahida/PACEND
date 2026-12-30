@@ -1,4 +1,5 @@
 #include "access_log.hpp"
+#include "error_log.hpp"
 #include "files.hpp"
 
 #include <algorithm>
@@ -46,11 +47,11 @@ class log_file
             pending.swap(batch);
             lost = std::exchange(dropped, 0);
         }
-        if (lost)
+        if (lost && log_enabled(severity::warn))
         {
             std::fprintf(stderr, "pacend: dropped %zu access log entries (queue full)\n", lost);
         }
-        if (output && !batch.empty() && !(output << batch << std::flush))
+        if (output && !batch.empty() && !(output << batch << std::flush) && log_enabled(severity::error))
         {
             std::fprintf(stderr, "pacend: access log write failed: %s\n", file.c_str());
         }
